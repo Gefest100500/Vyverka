@@ -373,9 +373,17 @@ fun VyverkaScreen(
         }
     }
 
+    fun closeZonePicker() {
+        val target = zoneTarget
+        if (target != null && target.checked && target.zone.isBlank()) {
+            store.update(target.id) { it.copy(checked = false) }
+        }
+        zoneTarget = null
+    }
+
     zoneTarget?.let { item ->
         AlertDialog(
-            onDismissRequest = { zoneTarget = null },
+            onDismissRequest = { closeZonePicker() },
             title = { Text(item.address, fontFamily = FontFamily.Monospace) },
             text = {
                 Column {
@@ -404,7 +412,7 @@ fun VyverkaScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { zoneTarget = null }) { Text("Отмена") } },
+            confirmButton = { TextButton(onClick = { closeZonePicker() }) { Text("Отмена") } },
         )
     }
 
@@ -416,7 +424,7 @@ fun VyverkaScreen(
                 Column {
                     Text("ШК ${item.code}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Зона: ${zoneCode(item.zone).ifBlank { "нет зоны" }}   ·   поз: " +
+                        "Зона: ${zoneCode(item.zone).ifBlank { "—" }}   ·   поз: " +
                             if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity.toString(),
                         fontSize = 13.sp,
                     )
@@ -615,7 +623,7 @@ private fun LocationRow(
             }
             AssistChip(
                 onClick = onZoneClick,
-                label = { Text(zoneCode(item.zone).ifBlank { "нет зоны" }, fontSize = 12.sp) },
+                label = { Text(zoneCode(item.zone).ifBlank { "—" }, fontSize = 12.sp) },
             )
             IconButton(onClick = onNoShk, modifier = Modifier.size(40.dp)) {
                 Icon(
