@@ -587,11 +587,24 @@ private fun LocationRow(
                     }
                     if (item.note.isNotEmpty()) {
                         Text(
-                            "  · ${item.note}",
+                            "  ·",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        when (item.note) {
+                            "Обнулить" -> Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "Нет адреса",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp).padding(start = 2.dp),
+                            )
+                            else -> Text(
+                                " ${item.note}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
