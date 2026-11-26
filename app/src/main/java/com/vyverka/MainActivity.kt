@@ -97,6 +97,7 @@ private enum class Filter(val title: String) {
     PENDING("Не проверено"),
     CHANGED("Зона изменена"),
     MISSING("Нет адреса"),
+    JUNK("Мусор"),
 }
 
 @Composable
@@ -192,17 +193,22 @@ fun VyverkaScreen(
         return
     }
 
-    val total = items.size
-    val checkedCount = items.count { it.checked }
-    val changedCount = items.count { it.zone != it.originalZone }
+    val workItems = items.filter { AddressParts.of(it.address).isWork }
+    val junkItems = items.filterNot { AddressParts.of(it.address).isWork }
+
+    val total = workItems.size
+    val checkedCount = workItems.count { it.checked }
+    val changedCount = workItems.count { it.zone.isNotBlank() && it.zone != it.originalZone }
 
     val visible = remember(items.toList(), filter) {
         val list = items.toList()
+        val work = list.filter { AddressParts.of(it.address).isWork }
         when (filter) {
-            Filter.ALL -> list
-            Filter.PENDING -> list.filter { !it.checked && !it.missing }
-            Filter.CHANGED -> list.filter { it.zone != it.originalZone }
-            Filter.MISSING -> list.filter { it.missing }
+            Filter.ALL -> work
+            Filter.PENDING -> work.filter { !it.checked && !it.missing }
+            Filter.CHANGED -> work.filter { it.zone.isNotBlank() && it.zone != it.originalZone }
+            Filter.MISSING -> work.filter { it.missing }
+            Filter.JUNK -> list.filterNot { AddressParts.of(it.address).isWork }
         }
     }
 
@@ -275,7 +281,12 @@ fun VyverkaScreen(
                     FilterChip(
                         selected = filter == f,
                         onClick = { filter = f },
-                        label = { Text(f.title) },
+                        label = {
+                            Text(
+                                if (f == Filter.JUNK && junkItems.isNotEmpty()) "${f.title} ${junkItems.size}"
+                                else f.title
+                            )
+                        },
                     )
                 }
             }
@@ -284,17 +295,25 @@ fun VyverkaScreen(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (items.isEmpty()) {
+                if (visible.isEmpty()) {
                     item {
                         Column(
                             modifier = Modifier.fillParentMaxSize().padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("Адресов пока нет", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                if (filter == Filter.JUNK) "Мусорных адресов нет" else "Адресов пока нет",
+                                fontSize = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Загрузите выгрузку из модуля инвентаризации — список появится здесь.",
+                                if (filter == Filter.JUNK) {
+                                    "Все адреса прошли фильтр по рядам."
+                                } else {
+                                    "Загрузите выгрузку из модуля инвентаризации — список появится здесь."
+                                },
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -54,14 +54,18 @@ data class AddressParts(
     val shelf: String,
     val rackKey: String,
 ) {
+    /** Рабочий адрес: в нём есть ряд вида Р01, А00, Х02, НП01. */
+    val isWork: Boolean get() = row.isNotEmpty()
+
     companion object {
         private val separators = charArrayOf('*', '•', '·', '|')
+        private val rowPattern = Regex("^(Р|P|А|A|Х|X|НП|NP)\\d+$", RegexOption.IGNORE_CASE)
 
         fun of(address: String): AddressParts {
             val parts = address.split(*separators).map { it.trim() }.filter { it.isNotEmpty() }
+            val row = parts.firstOrNull { rowPattern.matches(it) } ?: ""
             val shelf = parts.getOrNull(parts.size - 1) ?: ""
             val rack = parts.getOrNull(parts.size - 2) ?: ""
-            val row = parts.getOrNull(parts.size - 3) ?: ""
             val rackKey = if (parts.size >= 2) parts.dropLast(1).joinToString("•") else address
             return AddressParts(row, rack, shelf, rackKey)
         }
