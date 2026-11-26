@@ -61,7 +61,6 @@ import com.vyverka.data.AddressParts
 import com.vyverka.data.DmpItem
 import com.vyverka.data.LocationItem
 import com.vyverka.data.ZONES
-import com.vyverka.data.demoDmp
 import com.vyverka.data.naturalAddressCompare
 import com.vyverka.ui.dmp.DmpScreen
 import com.vyverka.ui.theme.VyverkaTheme
@@ -118,7 +117,7 @@ private enum class Filter(val title: String) {
 fun VyverkaApp() {
     var tab by remember { mutableIntStateOf(0) }
     val vyverkaItems = remember { mutableStateListOf<LocationItem>().apply { addAll(demoItems()) } }
-    val dmpItems = remember { mutableStateListOf<DmpItem>().apply { addAll(demoDmp()) } }
+    val dmpItems = remember { mutableStateListOf<DmpItem>() }
 
     when (tab) {
         0 -> VyverkaScreen(items = vyverkaItems, tab = tab, onTab = { tab = it })

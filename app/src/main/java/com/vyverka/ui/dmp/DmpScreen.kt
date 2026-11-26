@@ -27,9 +27,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +40,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +69,7 @@ import com.vyverka.AppNavBar
 import com.vyverka.data.DmpItem
 import com.vyverka.data.dmpPhotoFile
 import com.vyverka.ui.scanner.BarcodeScannerScreen
+import kotlinx.coroutines.delay
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,40 +82,47 @@ fun DmpScreen(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var scanning by remember { mutableStateOf(false) }
-    var captureTarget by remember { mutableStateOf<DmpItem?>(null) }
+    var captureAddress by remember { mutableStateOf<String?>(null) }
+    var manualOpen by remember { mutableStateOf(false) }
+    var nextId by remember { mutableLongStateOf((items.maxOfOrNull { it.id } ?: 0L) + 1L) }
+
+    fun upsert(address: String, path: String?) {
+        if (path == null) return
+        val index = items.indexOfFirst { it.address.equals(address, ignoreCase = true) }
+        if (index >= 0) {
+            items[index] = items[index].copy(photoPath = path, scannedAt = System.currentTimeMillis())
+        } else {
+            items.add(DmpItem(id = nextId++, address = address, photoPath = path))
+        }
+    }
 
     if (scanning) {
         BarcodeScannerScreen(
             onCode = { code ->
                 scanning = false
-                val found = items.firstOrNull { it.address.equals(code, ignoreCase = true) || it.address.endsWith(code) }
-                if (found != null) {
-                    captureTarget = found
-                } else {
-                    Toast.makeText(context, "Адрес не найден: $code", Toast.LENGTH_SHORT).show()
-                }
+                captureAddress = code.trim()
             },
             onBack = { scanning = false },
         )
         return
     }
 
-    captureTarget?.let { item ->
+    captureAddress?.let { address ->
         CaptureScreen(
-            item = item,
-            onClose = { captureTarget = null },
+            address = address,
+            onClose = { captureAddress = null },
         ) { path ->
             if (path != null) {
-                val index = items.indexOfFirst { it.id == item.id }
-                if (index >= 0) items[index] = items[index].copy(photoPath = path)
+                upsert(address, path)
+            } else {
+                Toast.makeText(context, "Фото не сохранено", Toast.LENGTH_SHORT).show()
             }
-            captureTarget = null
+            captureAddress = null
         }
         return
     }
 
     val visible = items.filter { query.isBlank() || it.address.contains(query.trim(), ignoreCase = true) }
-    val withPhoto = items.count { it.photoPath != null }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -118,11 +131,23 @@ fun DmpScreen(
                 title = { Text("ДМП", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
-                    Text("$withPhoto / ${items.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("${items.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    IconButton(onClick = { manualOpen = true }) {
+                        Icon(Icons.Outlined.Keyboard, contentDescription = "Ввести адрес вручную")
+                    }
                     IconButton(onClick = { scanning = true }) {
                         Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
                     }
                 },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { scanning = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
+                text = { Text("Сканировать и снять") },
             )
         },
         bottomBar = { AppNavBar(selected = tab, onSelect = onTab) },
@@ -137,47 +162,95 @@ fun DmpScreen(
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             )
             Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(visible, key = { it.id }) { item ->
-                    Surface(
-                        onClick = { captureTarget = item },
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+
+            if (items.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
+                        Icon(
+                            Icons.Outlined.PhotoCamera,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(48.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("ДМП пока нет", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Подойди к ДМП, сканируй адрес — откроется камера. Фото привяжется к адресу.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(visible, key = { it.id }) { item ->
+                        Surface(
+                            onClick = { captureAddress = item.address },
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Thumbnail(item.photoPath)
-                            Spacer(Modifier.size(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    item.address,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    if (item.photoPath != null) "фото привязано" else "нет фото — нажми, чтобы снять",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Thumbnail(item.photoPath)
+                                Spacer(Modifier.size(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        item.address,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        if (item.photoPath != null) "фото привязано" else "фото нет",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            Icon(
-                                Icons.Outlined.PhotoCamera,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (manualOpen) {
+        var manual by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { manualOpen = false },
+            title = { Text("Адрес ДМП") },
+            text = {
+                OutlinedTextField(
+                    value = manual,
+                    onValueChange = { manual = it },
+                    label = { Text("Адрес") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = manual.trim()
+                    if (value.isNotEmpty()) {
+                        manualOpen = false
+                        captureAddress = value
+                    }
+                }) { Text("Снять фото") }
+            },
+            dismissButton = { TextButton(onClick = { manualOpen = false }) { Text("Отмена") } },
+        )
     }
 }
 
@@ -211,11 +284,12 @@ private fun Thumbnail(path: String?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CaptureScreen(item: DmpItem, onClose: () -> Unit, onSaved: (String?) -> Unit) {
+private fun CaptureScreen(address: String, onClose: () -> Unit, onSaved: (String?) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val controller = remember { LifecycleCameraController(context) }
     var busy by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
 
     BackHandler { onClose() }
 
@@ -233,6 +307,8 @@ private fun CaptureScreen(item: DmpItem, onClose: () -> Unit, onSaved: (String?)
         LaunchedEffect(Unit) {
             controller.setEnabledUseCases(CameraController.IMAGE_CAPTURE)
             controller.bindToLifecycle(lifecycleOwner)
+            delay(900)
+            ready = true
         }
 
         DisposableEffect(Unit) {
@@ -250,12 +326,7 @@ private fun CaptureScreen(item: DmpItem, onClose: () -> Unit, onSaved: (String?)
             IconButton(onClick = onClose) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад", tint = Color.White)
             }
-            Text(
-                item.address,
-                color = Color.White,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 14.sp,
-            )
+            Text(address, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
         }
 
         Column(
@@ -270,28 +341,33 @@ private fun CaptureScreen(item: DmpItem, onClose: () -> Unit, onSaved: (String?)
             Spacer(Modifier.height(12.dp))
             Surface(
                 onClick = {
-                    if (busy) return@Surface
+                    if (busy || !ready) return@Surface
                     busy = true
-                    val file = dmpPhotoFile(context, item.id)
+                    val file = dmpPhotoFile(context, address)
                     val options = ImageCapture.OutputFileOptions.Builder(file).build()
-                    controller.takePicture(
-                        options,
-                        ContextCompat.getMainExecutor(context),
-                        object : ImageCapture.OnImageSavedCallback {
-                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                busy = false
-                                onSaved(file.absolutePath)
-                            }
+                    runCatching {
+                        controller.takePicture(
+                            options,
+                            ContextCompat.getMainExecutor(context),
+                            object : ImageCapture.OnImageSavedCallback {
+                                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                    busy = false
+                                    onSaved(file.absolutePath)
+                                }
 
-                            override fun onError(exception: ImageCaptureException) {
-                                busy = false
-                                Toast.makeText(context, "Не удалось снять фото", Toast.LENGTH_SHORT).show()
-                                onSaved(null)
-                            }
-                        },
-                    )
+                                override fun onError(exception: ImageCaptureException) {
+                                    busy = false
+                                    Toast.makeText(context, "Не удалось снять фото", Toast.LENGTH_SHORT).show()
+                                    onSaved(null)
+                                }
+                            },
+                        )
+                    }.onFailure {
+                        busy = false
+                        Toast.makeText(context, "Камера ещё запускается, попробуй секунду", Toast.LENGTH_SHORT).show()
+                    }
                 },
-                color = Color.White,
+                color = if (ready) Color.White else Color.White.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.size(72.dp),
             ) {
