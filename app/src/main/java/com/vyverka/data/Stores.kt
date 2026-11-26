@@ -1,0 +1,96 @@
+package com.vyverka.data
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+
+/**
+ * Состояние экрана «Выверка» с записью каждого изменения в SQLite.
+ */
+class VyverkaStore(private val repo: Repository) {
+
+    val items: SnapshotStateList<LocationItem> = mutableStateListOf()
+
+    fun load() {
+        items.clear()
+        items.addAll(repo.loadLocations())
+    }
+
+    fun update(id: Long, transform: (LocationItem) -> LocationItem) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = transform(items[index])
+        items[index] = updated
+        repo.saveLocation(updated)
+    }
+
+    fun toggleMissing(id: Long) = update(id) { current ->
+        if (current.missing) {
+            current.copy(missing = false, note = if (current.note == "Обнулить") "" else current.note)
+        } else {
+            current.copy(missing = true, checked = false, note = "Обнулить")
+        }
+    }
+
+    fun setZone(id: Long, zone: String) = update(id) {
+        it.copy(zone = zone, checked = true, missing = false)
+    }
+
+    fun setNote(id: Long, note: String) = update(id) { it.copy(note = note) }
+
+    /** Отметить все адреса стеллажа (кроме отсутствующих). */
+    fun markAllInRack(rackKey: String) {
+        for (index in items.indices) {
+            val current = items[index]
+            if (AddressParts.of(current.address).rackKey == rackKey && !current.missing && !current.checked) {
+                val updated = current.copy(checked = true)
+                items[index] = updated
+                repo.saveLocation(updated)
+            }
+        }
+    }
+
+    /** Проставить «Обнулить» непроверенным адресам зоны, где числится товар. */
+    fun bulkZero(zone: String): Int {
+        var count = 0
+        for (index in items.indices) {
+            val current = items[index]
+            if (current.zone == zone && !current.checked && !current.missing && current.quantity > 0) {
+                val updated = current.copy(note = "Обнулить")
+                items[index] = updated
+                repo.saveLocation(updated)
+                count++
+            }
+        }
+        return count
+    }
+
+    /** Замена всей базы адресов (импорт). */
+    fun replaceAll(newItems: List<LocationItem>) {
+        repo.replaceLocations(newItems)
+        load()
+    }
+}
+
+class DmpStore(private val repo: Repository) {
+
+    val items: SnapshotStateList<DmpItem> = mutableStateListOf()
+
+    fun load() {
+        items.clear()
+        items.addAll(repo.loadDmp())
+    }
+
+    fun upsert(address: String, photoPath: String) {
+        val index = items.indexOfFirst { it.address.equals(address, ignoreCase = true) }
+        if (index >= 0) {
+            val updated = items[index].copy(photoPath = photoPath, scannedAt = System.currentTimeMillis())
+            items[index] = updated
+            repo.saveDmp(updated)
+        } else {
+            val item = DmpItem(id = 0L, address = address, photoPath = photoPath)
+            repo.saveDmp(item)
+            // перечитываем, чтобы получить настоящий id из базы
+            load()
+        }
+    }
+}

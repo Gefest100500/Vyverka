@@ -58,10 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.data.AddressParts
-import com.vyverka.data.DmpItem
+import com.vyverka.data.DmpStore
 import com.vyverka.data.LocationItem
+import com.vyverka.data.Repository
+import com.vyverka.data.VyverkaStore
 import com.vyverka.data.ZONES
-import com.vyverka.data.naturalAddressCompare
 import com.vyverka.ui.dmp.DmpScreen
 import com.vyverka.ui.theme.VyverkaTheme
 import com.vyverka.util.exportVyverka
@@ -81,29 +82,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// ── демо-данные до импорта файла ────────────────────────────────────────────
-
-private fun demoItems(): List<LocationItem> {
-    val result = mutableListOf<LocationItem>()
-    var id = 1L
-    for (row in 1..4) {
-        for (shelf in 1..3) {
-            for (place in 1..3) {
-                val address = "ТЗ*СТ*Р0$row*0$shelf*0$place"
-                val zone = ZONES[(row * 5 + shelf * 3 + place) % ZONES.size]
-                result += LocationItem(
-                    id = id++,
-                    address = address,
-                    zone = zone,
-                    originalZone = zone,
-                    quantity = if (place % 2 == 0) 12.0 else 0.0,
-                )
-            }
-        }
-    }
-    return result.sortedWith { a, b -> naturalAddressCompare(a.address, b.address) }
-}
-
 // ── экран ───────────────────────────────────────────────────────────────────
 
 private enum class Filter(val title: String) {
@@ -115,13 +93,15 @@ private enum class Filter(val title: String) {
 
 @Composable
 fun VyverkaApp() {
+    val context = LocalContext.current
+    val repo = remember { Repository(context) }
+    val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
+    val dmpStore = remember { DmpStore(repo).apply { load() } }
     var tab by remember { mutableIntStateOf(0) }
-    val vyverkaItems = remember { mutableStateListOf<LocationItem>().apply { addAll(demoItems()) } }
-    val dmpItems = remember { mutableStateListOf<DmpItem>() }
 
     when (tab) {
-        0 -> VyverkaScreen(items = vyverkaItems, tab = tab, onTab = { tab = it })
-        else -> DmpScreen(items = dmpItems, tab = tab, onTab = { tab = it })
+        0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it })
+        else -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
     }
 }
 
@@ -146,11 +126,12 @@ fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VyverkaScreen(
-    items: SnapshotStateList<LocationItem>,
+    store: VyverkaStore,
     tab: Int,
     onTab: (Int) -> Unit,
 ) {
     val context = LocalContext.current
+    val items = store.items
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var noteTarget by remember { mutableStateOf<LocationItem?>(null) }
@@ -242,41 +223,40 @@ fun VyverkaScreen(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (items.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier.fillParentMaxSize().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("Адресов пока нет", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Загрузите выгрузку из модуля инвентаризации — список появится здесь.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 val racks = visible.groupBy { AddressParts.of(it.address).rackKey }
                 racks.forEach { (rack, rackItems) ->
                     item(key = "rack_$rack") {
                         RackHeader(
                             rack = rack,
                             items = rackItems,
-                            onMarkAll = {
-                                for (index in items.indices) {
-                                    val current = items[index]
-                                    if (AddressParts.of(current.address).rackKey == rack && !current.missing && !current.checked) {
-                                        items[index] = current.copy(checked = true)
-                                    }
-                                }
-                            },
+                            onMarkAll = { store.markAllInRack(rack) },
                         )
                     }
                     items(rackItems, key = { it.id }) { item ->
                         LocationRow(
                             item = item,
                             onCheck = { value ->
-                                val index = items.indexOfFirst { it.id == item.id }
-                                if (index >= 0) items[index] = items[index].copy(checked = value, missing = false)
+                                store.update(item.id) { it.copy(checked = value, missing = false) }
                             },
                             onZoneClick = { zoneTarget = item },
-                            onMissing = {
-                                val index = items.indexOfFirst { it.id == item.id }
-                                if (index >= 0) {
-                                    val current = items[index]
-                                    items[index] = if (current.missing) {
-                                        current.copy(missing = false, note = if (current.note == "Обнулить") "" else current.note)
-                                    } else {
-                                        current.copy(missing = true, checked = false, note = "Обнулить")
-                                    }
-                                }
-                            },
+                            onMissing = { store.toggleMissing(item.id) },
                             onMore = { noteTarget = item },
                         )
                     }
@@ -306,10 +286,7 @@ fun VyverkaScreen(
                                     color = if (zone == item.zone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 )
                                 TextButton(onClick = {
-                                    val index = items.indexOfFirst { it.id == item.id }
-                                    if (index >= 0) {
-                                        items[index] = items[index].copy(zone = zone, checked = true, missing = false)
-                                    }
+                                    store.setZone(item.id, zone)
                                     zoneTarget = null
                                 }) { Text("Выбрать") }
                             }
@@ -334,16 +311,14 @@ fun VyverkaScreen(
                         ) {
                             Text(note, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
-                                val index = items.indexOfFirst { it.id == item.id }
-                                if (index >= 0) items[index] = items[index].copy(note = note)
+                                store.setNote(item.id, note)
                                 noteTarget = null
                             }) { Text("Поставить") }
                         }
                     }
                     if (item.note.isNotEmpty()) {
                         TextButton(onClick = {
-                            val index = items.indexOfFirst { it.id == item.id }
-                            if (index >= 0) items[index] = items[index].copy(note = "")
+                            store.setNote(item.id, "")
                             noteTarget = null
                         }) { Text("Снять примечание") }
                     }
@@ -378,12 +353,7 @@ fun VyverkaScreen(
                                 TextButton(
                                     enabled = count > 0,
                                     onClick = {
-                                        for (index in items.indices) {
-                                            val it0 = items[index]
-                                            if (it0.zone == zone && !it0.checked && !it0.missing && it0.quantity > 0) {
-                                                items[index] = it0.copy(note = "Обнулить")
-                                            }
-                                        }
+                                        store.bulkZero(zone)
                                         bulkOpen = false
                                     },
                                 ) { Text("Обнулить") }

@@ -47,11 +47,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +65,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.vyverka.AppNavBar
 import com.vyverka.data.DmpItem
+import com.vyverka.data.DmpStore
 import com.vyverka.data.dmpPhotoFile
 import com.vyverka.ui.scanner.BarcodeScannerScreen
 import kotlinx.coroutines.delay
@@ -75,26 +74,16 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DmpScreen(
-    items: SnapshotStateList<DmpItem>,
+    store: DmpStore,
     tab: Int,
     onTab: (Int) -> Unit,
 ) {
     val context = LocalContext.current
+    val items = store.items
     var query by remember { mutableStateOf("") }
     var scanning by remember { mutableStateOf(false) }
     var captureAddress by remember { mutableStateOf<String?>(null) }
     var manualOpen by remember { mutableStateOf(false) }
-    var nextId by remember { mutableLongStateOf((items.maxOfOrNull { it.id } ?: 0L) + 1L) }
-
-    fun upsert(address: String, path: String?) {
-        if (path == null) return
-        val index = items.indexOfFirst { it.address.equals(address, ignoreCase = true) }
-        if (index >= 0) {
-            items[index] = items[index].copy(photoPath = path, scannedAt = System.currentTimeMillis())
-        } else {
-            items.add(DmpItem(id = nextId++, address = address, photoPath = path))
-        }
-    }
 
     if (scanning) {
         BarcodeScannerScreen(
@@ -113,7 +102,7 @@ fun DmpScreen(
             onClose = { captureAddress = null },
         ) { path ->
             if (path != null) {
-                upsert(address, path)
+                store.upsert(address, path)
             } else {
                 Toast.makeText(context, "Фото не сохранено", Toast.LENGTH_SHORT).show()
             }
