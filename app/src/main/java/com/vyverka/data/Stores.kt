@@ -62,13 +62,13 @@ class VyverkaStore(private val repo: Repository) {
         }
     }
 
-    /** Проставить «Обнулить» непроверенным адресам зоны, где числится товар. */
+    /** Проставить «нет адреса» (Обнулить) непроверенным адресам зоны. */
     fun bulkZero(zone: String): Int {
         var count = 0
         for (index in items.indices) {
             val current = items[index]
             if (zoneCode(current.zone).equals(zone, ignoreCase = true) && !current.checked && !current.missing) {
-                val updated = current.copy(note = "Обнулить")
+                val updated = current.copy(missing = true, note = "Обнулить")
                 items[index] = updated
                 repo.saveLocation(updated)
                 count++
