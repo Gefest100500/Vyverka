@@ -79,6 +79,10 @@ fun PalletsScreen(
     val visible = items.filter { query.isBlank() || it.number.contains(query.trim(), ignoreCase = true) }
     val done = items.count { it.state != 0 }
 
+    val typeColumn = remember(store.meta) {
+        store.meta.header.indexOfFirst { it.contains("Тип МП", ignoreCase = true) }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -152,7 +156,11 @@ fun PalletsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(visible, key = { it.id }) { item ->
-                        PalletRow(item = item, onChange = { store.setState(item.id, it) })
+                        PalletRow(
+                            item = item,
+                            type = item.raw.getOrNull(typeColumn)?.trim().orEmpty(),
+                            onChange = { store.setState(item.id, it) },
+                        )
                     }
                 }
             }
@@ -178,7 +186,7 @@ fun PalletsScreen(
 }
 
 @Composable
-private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
+private fun PalletRow(item: PalletItem, type: String, onChange: (Int) -> Unit) {
     val background = when (item.state) {
         1 -> MaterialTheme.colorScheme.tertiaryContainer
         2 -> MaterialTheme.colorScheme.errorContainer
@@ -205,7 +213,7 @@ private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
                     if (item.quantity > 0) {
                         "поз: ${if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity}"
                     } else {
-                        "позиции не указаны"
+                        if (type.isNotBlank()) "$type · позиции не указаны" else "позиции не указаны"
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
