@@ -37,6 +37,15 @@ class VyverkaStore(private val repo: Repository) {
 
     fun setNote(id: Long, note: String) = update(id) { it.copy(note = note) }
 
+    /** Быстрая отметка «нет ШК» — адрес нужно напечатать. */
+    fun toggleNoShk(id: Long) = update(id) { current ->
+        if (current.note == "ШК") {
+            current.copy(note = "")
+        } else {
+            current.copy(note = "ШК", missing = false)
+        }
+    }
+
     /** Отметить все адреса стеллажа (кроме отсутствующих). */
     fun markAllInRack(rackKey: String) {
         for (index in items.indices) {

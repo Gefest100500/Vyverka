@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -268,6 +269,7 @@ fun VyverkaScreen(
                             },
                             onZoneClick = { zoneTarget = item },
                             onMissing = { store.toggleMissing(item.id) },
+                            onNoShk = { store.toggleNoShk(item.id) },
                             onMore = { noteTarget = item },
                         )
                     }
@@ -408,6 +410,7 @@ private fun LocationRow(
     onCheck: (Boolean) -> Unit,
     onZoneClick: () -> Unit,
     onMissing: () -> Unit,
+    onNoShk: () -> Unit,
     onMore: () -> Unit,
 ) {
     val changed = item.zone != item.originalZone
@@ -453,6 +456,14 @@ private fun LocationRow(
                 onClick = onZoneClick,
                 label = { Text(item.zone, fontSize = 12.sp) },
             )
+            IconButton(onClick = onNoShk, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Outlined.Print,
+                    contentDescription = "Нет ШК — напечатать",
+                    tint = if (item.note == "ШК") MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = onMissing, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Block,

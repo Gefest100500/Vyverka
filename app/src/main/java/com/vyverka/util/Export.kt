@@ -33,6 +33,7 @@ fun exportVyverka(context: Context, items: List<LocationItem>): File {
         val parts = AddressParts.of(item.address)
         val style = when {
             item.missing || item.note == "Обнулить" -> 1
+            item.note == "ШК" -> 3
             item.zone != item.originalZone -> 2
             else -> 0
         }
