@@ -10,6 +10,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -55,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
@@ -62,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.vyverka.AppNavBar
 import com.vyverka.data.DmpItem
@@ -84,6 +89,7 @@ fun DmpScreen(
     var scanning by remember { mutableStateOf(false) }
     var captureAddress by remember { mutableStateOf<String?>(null) }
     var manualOpen by remember { mutableStateOf(false) }
+    var photoItem by remember { mutableStateOf<DmpItem?>(null) }
 
     if (scanning) {
         BarcodeScannerScreen(
@@ -111,7 +117,11 @@ fun DmpScreen(
         return
     }
 
-    val visible = items.filter { query.isBlank() || it.address.contains(query.trim(), ignoreCase = true) }
+    val visible = items.filter {
+        query.isBlank() ||
+            it.address.contains(query.trim(), ignoreCase = true) ||
+            it.code.contains(query.trim(), ignoreCase = true)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -178,7 +188,7 @@ fun DmpScreen(
                 ) {
                     items(visible, key = { it.id }) { item ->
                         Surface(
-                            onClick = { captureAddress = item.address },
+                            onClick = { photoItem = item },
                             color = MaterialTheme.colorScheme.surface,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth(),
@@ -198,18 +208,77 @@ fun DmpScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        if (item.photoPath != null) "фото привязано" else "фото нет",
+                                        buildString {
+                                            if (item.code.isNotBlank() && !item.code.equals(item.address, true)) {
+                                                append("ШК ${item.code} · ")
+                                            }
+                                            append(if (item.photoPath != null) "фото привязано" else "фото нет")
+                                        },
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Icon(
-                                    Icons.Outlined.PhotoCamera,
-                                    contentDescription = null,
+                                    Icons.Outlined.Photo,
+                                    contentDescription = "Открыть фото",
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    photoItem?.let { item ->
+        Dialog(
+            onDismissRequest = { photoItem = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { photoItem = null },
+                contentAlignment = Alignment.Center,
+            ) {
+                val bitmap = remember(item.photoPath) {
+                    item.photoPath?.let { path ->
+                        val file = File(path)
+                        if (file.exists()) decodeSampled(path, 2048) else null
+                    }
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = item.address,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    )
+                } else {
+                    Text("Фото не найдено", color = Color.White)
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        item.address,
+                        color = Color.White,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                    )
+                    if (item.code.isNotBlank() && !item.code.equals(item.address, true)) {
+                        Text(
+                            "ШК ${item.code}",
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 12.sp,
+                        )
                     }
                 }
             }
@@ -244,8 +313,7 @@ fun DmpScreen(
 }
 
 @Composable
-private fun Thumbnail(path: String?) {
-    val bitmap = remember(path) {
+private fun Thumbnail(path: String?) {    val bitmap = remember(path) {
         path?.let { p ->
             val file = File(p)
             if (file.exists()) BitmapFactory.decodeFile(p) else null
@@ -366,4 +434,17 @@ private fun CaptureScreen(address: String, onClose: () -> Unit, onSaved: (String
             }
         }
     }
+}
+
+/** Декодирование фото с ограничением размера — чтобы не съесть память. */
+private fun decodeSampled(path: String, maxSize: Int): android.graphics.Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= maxSize || bounds.outHeight / (sample * 2) >= maxSize) {
+        sample *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(path, options)
 }

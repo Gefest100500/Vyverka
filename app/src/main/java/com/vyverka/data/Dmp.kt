@@ -8,7 +8,10 @@ data class DmpItem(
     val address: String,
     val photoPath: String? = null,
     val scannedAt: Long = System.currentTimeMillis(),
+    val code: String = "",
 )
+
+data class ScanMatch(val code: String, val address: String)
 
 /** Файл фото для адреса ДМП: имя строится из самого адреса. */
 fun dmpPhotoFile(context: Context, address: String): File {

@@ -101,15 +101,23 @@ class DmpStore(private val repo: Repository) {
         items.addAll(repo.loadDmp())
     }
 
-    fun upsert(address: String, photoPath: String) {
-        val index = items.indexOfFirst { it.address.equals(address, ignoreCase = true) }
+    fun upsert(scanned: String, photoPath: String) {
+        val match = repo.resolveScan(scanned)
+        val key = match.code.ifBlank { match.address }
+        val index = items.indexOfFirst {
+            it.code.equals(key, ignoreCase = true) || it.address.equals(match.address, ignoreCase = true)
+        }
         if (index >= 0) {
-            val updated = items[index].copy(photoPath = photoPath, scannedAt = System.currentTimeMillis())
+            val updated = items[index].copy(
+                address = match.address,
+                code = key,
+                photoPath = photoPath,
+                scannedAt = System.currentTimeMillis(),
+            )
             items[index] = updated
             repo.saveDmp(updated)
         } else {
-            val item = DmpItem(id = 0L, address = address, photoPath = photoPath)
-            repo.saveDmp(item)
+            repo.saveDmp(DmpItem(id = 0L, address = match.address, photoPath = photoPath, code = key))
             // перечитываем, чтобы получить настоящий id из базы
             load()
         }

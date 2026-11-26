@@ -31,12 +31,14 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             CREATE TABLE dmp (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 address TEXT NOT NULL,
+                code TEXT NOT NULL DEFAULT '',
                 photo_path TEXT,
                 scanned_at INTEGER NOT NULL
             )
             """.trimIndent()
         )
         db.execSQL("CREATE UNIQUE INDEX idx_dmp_address ON dmp(address)")
+        db.execSQL("CREATE INDEX idx_dmp_code ON dmp(code)")
 
         db.execSQL(
             """
@@ -95,10 +97,15 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                 """.trimIndent()
             )
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE dmp ADD COLUMN code TEXT NOT NULL DEFAULT ''")
+            db.execSQL("UPDATE dmp SET code = address WHERE code = ''")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_dmp_code ON dmp(code)")
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 3
+        const val DB_VERSION = 4
     }
 }

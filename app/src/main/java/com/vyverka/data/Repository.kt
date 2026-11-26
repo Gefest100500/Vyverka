@@ -87,13 +87,14 @@ class Repository(context: Context) {
 
     fun loadDmp(): List<DmpItem> {
         val result = mutableListOf<DmpItem>()
-        db.rawQuery("SELECT id, address, photo_path, scanned_at FROM dmp ORDER BY id", null).use { c ->
+        db.rawQuery("SELECT id, address, photo_path, scanned_at, code FROM dmp ORDER BY id", null).use { c ->
             while (c.moveToNext()) {
                 result += DmpItem(
                     id = c.getLong(0),
                     address = c.getString(1),
                     photoPath = if (c.isNull(2)) null else c.getString(2),
                     scannedAt = c.getLong(3),
+                    code = c.getString(4),
                 )
             }
         }
@@ -106,11 +107,33 @@ class Repository(context: Context) {
             null,
             ContentValues().apply {
                 put("address", item.address)
+                put("code", item.code)
                 put("photo_path", item.photoPath)
                 put("scanned_at", item.scannedAt)
             },
             android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
         )
+    }
+
+    /** По отсканированному коду находит адрес в базе выверки. */
+    fun resolveScan(raw: String): ScanMatch {
+        val value = raw.trim()
+        if (value.isEmpty()) return ScanMatch("", "")
+        val upper = value.uppercase()
+
+        db.rawQuery(
+            "SELECT code, address FROM locations WHERE UPPER(code) = ? LIMIT 1",
+            arrayOf(upper),
+        ).use { c ->
+            if (c.moveToNext()) return ScanMatch(c.getString(0), c.getString(1))
+        }
+        db.rawQuery(
+            "SELECT code, address FROM locations WHERE UPPER(address) = ? LIMIT 1",
+            arrayOf(upper),
+        ).use { c ->
+            if (c.moveToNext()) return ScanMatch(c.getString(0), c.getString(1))
+        }
+        return ScanMatch(value, value)
     }
 
     // ── паллеты ──────────────────────────────────────────────────────────────
