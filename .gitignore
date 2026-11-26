@@ -1,0 +1,22 @@
+# Сборка
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Локальные настройки
+local.properties
+.idea/
+*.iml
+
+# Отладочные артефакты в корне
+/*.png
+/*.xml
+/*.csv
+/*.xlsx
+/*.log
