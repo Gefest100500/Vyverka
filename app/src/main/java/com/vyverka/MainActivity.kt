@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material3.AlertDialog
@@ -146,7 +145,6 @@ fun VyverkaScreen(
     val items = store.items
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
-    var noteTarget by remember { mutableStateOf<LocationItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
 
     val total = items.size
@@ -270,7 +268,6 @@ fun VyverkaScreen(
                             onZoneClick = { zoneTarget = item },
                             onMissing = { store.toggleMissing(item.id) },
                             onNoShk = { store.toggleNoShk(item.id) },
-                            onMore = { noteTarget = item },
                         )
                     }
                 }
@@ -308,36 +305,6 @@ fun VyverkaScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { zoneTarget = null }) { Text("Отмена") } },
-        )
-    }
-
-    noteTarget?.let { item ->
-        AlertDialog(
-            onDismissRequest = { noteTarget = null },
-            title = { Text("Примечание", fontFamily = FontFamily.Monospace) },
-            text = {
-                Column {
-                    listOf("Обнулить", "ШК").forEach { note ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(note, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                store.setNote(item.id, note)
-                                noteTarget = null
-                            }) { Text("Поставить") }
-                        }
-                    }
-                    if (item.note.isNotEmpty()) {
-                        TextButton(onClick = {
-                            store.setNote(item.id, "")
-                            noteTarget = null
-                        }) { Text("Снять примечание") }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { noteTarget = null }) { Text("Закрыть") } },
         )
     }
 
@@ -411,7 +378,6 @@ private fun LocationRow(
     onZoneClick: () -> Unit,
     onMissing: () -> Unit,
     onNoShk: () -> Unit,
-    onMore: () -> Unit,
 ) {
     val changed = item.zone != item.originalZone
     val background = when {
@@ -470,9 +436,6 @@ private fun LocationRow(
                     contentDescription = "Нет адреса",
                     tint = if (item.missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            IconButton(onClick = onMore, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
