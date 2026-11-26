@@ -23,13 +23,32 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
 
         buildConfigField("String", "GITHUB_TOKEN", "\"${secret("github.token")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${secret("github.repo")}\"")
         buildConfigField("String", "GITHUB_BRANCH", "\"${secret("github.branch", "main")}\"")
         buildConfigField("String", "GITHUB_IN_PATH", "\"${secret("github.path", "in")}\"")
         buildConfigField("String", "MAIL_TO", "\"${secret("mail.to")}\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = rootProject.file(secret("keystore.file"))
+            if (keystorePath.exists()) {
+                storeFile = keystorePath
+                storePassword = secret("keystore.password")
+                keyAlias = secret("keystore.alias")
+                keyPassword = secret("keystore.password")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {

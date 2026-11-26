@@ -23,3 +23,6 @@ local.properties
 
 # секреты сборки
 secrets.properties
+
+# ключи подписи
+keystore/
