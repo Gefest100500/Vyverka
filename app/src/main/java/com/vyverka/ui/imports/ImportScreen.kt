@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.util.ImportParser
 import com.vyverka.util.TableReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,30 +58,41 @@ fun ImportScreen(
     var fileName by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     BackHandler { onCancel() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-            } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "файл"
-            val stream = context.contentResolver.openInputStream(uri) ?: error("Не удалось открыть файл")
-            val table = stream.use { TableReader.read(name, it) }
-            fileName = name
-            rows = table
-            error = if (table.isEmpty()) "Не удалось прочитать ни одной строки" else null
-        }.onFailure {
-            error = it.message ?: "Ошибка чтения файла"
+        loading = true
+        error = null
+        scope.launch {
+            runCatching {
+                val name = withContext(Dispatchers.IO) {
+                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+                    } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "файл"
+                }
+                val table = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { TableReader.read(name, it) }
+                        ?: error("Не удалось открыть файл")
+                }
+                fileName = name
+                rows = table
+                error = if (table.isEmpty()) "Не удалось прочитать ни одной строки" else null
+            }.onFailure {
+                error = it.message ?: "Ошибка чтения файла"
+            }
+            loading = false
         }
     }
 
     val parsedCount = remember(rows, forPallets) {
         if (rows.isEmpty()) 0
-        else if (forPallets) ImportParser.pallets(rows).size
-        else ImportParser.locations(rows).size
+        else if (forPallets) ImportParser.pallets(rows).items.size
+        else ImportParser.locations(rows).items.size
     }
 
     Scaffold(
@@ -97,9 +112,9 @@ fun ImportScreen(
             Surface(color = MaterialTheme.colorScheme.background) {
                 Button(
                     onClick = { onImport(rows) },
-                    enabled = parsedCount > 0,
+                    enabled = parsedCount > 0 && !loading,
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
-                ) { Text("Загрузить $parsedCount позиций") }
+                ) { Text(if (loading) "Читаю файл…" else "Загрузить $parsedCount позиций") }
             }
         },
     ) { padding ->
@@ -128,6 +143,17 @@ fun ImportScreen(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (loading) {
+                item {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.height(20.dp).padding(end = 8.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text("Читаю файл…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
             if (fileName.isNotEmpty()) {
                 item { Text("Файл: $fileName", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface) }

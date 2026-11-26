@@ -3,55 +3,86 @@ package com.vyverka.util
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.vyverka.data.AddressParts
+import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
-import com.vyverka.data.naturalAddressCompare
+import com.vyverka.data.PalletItem
+import com.vyverka.data.zoneTitle
 import java.io.File
 import java.time.LocalDate
 
-private fun statusOf(item: LocationItem): String = when {
-    item.missing -> "Нет адреса"
-    item.checked -> "Проверен"
-    else -> "Не проверен"
+private val locationHeader = listOf(
+    "Ст", "Статус МП", "Штрих код", "Наименование МП", "Тов. поз",
+    "Кол-во тов.поз. по мерчендайзингу", "Наличие", "Аналитическая зона", "Примечание",
+    "Зона", "Ряд", "Секция", "Уровень", "Тип МП", "Ст пересчета",
+    "Дата пересчета", "Считал", "Ед. тов.", "Стоим. товара", "Макс стоим",
+)
+
+private val palletHeader = listOf(
+    "Ст", "№", "Штрих код", "Наименование МП", "№ Паллеты", "Тип паллета", "Тов. поз",
+    "Приоритет пересчета", "Тип МП", "Дата пересчета", "Кем посчитано", "Примечание",
+    "Задание на спуск", "Ед. тов.", "Зона", "Ряд", "Секция",
+    "Дата создания паллеты", "Последнее действие с паллетой",
+)
+
+private fun cellValue(raw: String): Xlsx.Cell {
+    val value = raw.trim()
+    val number = value.replace(',', '.').toDoubleOrNull()
+    return if (number != null && value.isNotEmpty() && value.none { it.isLetter() }) {
+        Xlsx.Cell(number)
+    } else {
+        Xlsx.Cell(value)
+    }
 }
 
 /**
- * Выгружает выверку в Excel.
- * Красная заливка — строки под обнуление (нет адреса / примечание «Обнулить»),
- * зелёная — изменённая аналитическая зона.
+ * Выгрузка «как было»: исходные колонки, в которые подставляются
+ * аналитическая зона и примечание. Строки с обнулением — красные,
+ * с ШК — жёлтые, изменённая зона — зелёная.
  */
-fun exportVyverka(context: Context, items: List<LocationItem>): File {
-    val header = listOf(
-        "Адрес", "Ряд", "Стеллаж", "Полка",
-        "Зона (было)", "Зона (стало)", "Товар", "Примечание", "Статус",
-    )
-
+fun exportVyverka(context: Context, items: List<LocationItem>, meta: ImportMeta): File {
+    val header = if (meta.header.isNotEmpty()) meta.header else locationHeader
     val rows = mutableListOf<List<Xlsx.Cell>>()
     rows += header.map { Xlsx.Cell(it) }
 
-    items.sortedWith { a, b -> naturalAddressCompare(a.address, b.address) }.forEach { item ->
-        val parts = AddressParts.of(item.address)
+    items.sortedWith(compareBy({ it.rowIndex }, { it.address })).forEach { item ->
         val style = when {
             item.missing || item.note == "Обнулить" -> 1
             item.note == "ШК" -> 3
-            item.zone != item.originalZone -> 2
+            item.zone.isNotBlank() && item.zone != item.originalZone -> 2
             else -> 0
         }
-        rows += listOf(
-            Xlsx.Cell(item.address, style),
-            Xlsx.Cell(parts.row, style),
-            Xlsx.Cell(parts.rack, style),
-            Xlsx.Cell(parts.shelf, style),
-            Xlsx.Cell(item.originalZone, style),
-            Xlsx.Cell(item.zone, style),
-            Xlsx.Cell(if (item.quantity > 0) item.quantity else null, style),
-            Xlsx.Cell(item.note, style),
-            Xlsx.Cell(statusOf(item), style),
-        )
+        val cells = MutableList(maxOf(header.size, item.raw.size)) { index ->
+            item.raw.getOrNull(index) ?: ""
+        }
+        if (meta.zoneCol in cells.indices) {
+            cells[meta.zoneCol] = if (item.zone.isBlank()) "" else zoneTitle(item.zone)
+        }
+        if (meta.noteCol in cells.indices) {
+            cells[meta.noteCol] = item.note
+        }
+        rows += cells.map { cellValue(it).copy(style = style) }
     }
 
     val file = File(context.cacheDir, "exports/vyverka-${LocalDate.now()}.xlsx")
     Xlsx.write(file, listOf(Xlsx.Sheet("Выверка", rows)))
+    return file
+}
+
+/** Выгрузка паллет «как было»: исходные колонки без изменений. */
+fun exportPallets(context: Context, items: List<PalletItem>, meta: ImportMeta): File {
+    val header = if (meta.header.isNotEmpty()) meta.header else palletHeader
+    val rows = mutableListOf<List<Xlsx.Cell>>()
+    rows += header.map { Xlsx.Cell(it) }
+
+    items.sortedWith(compareBy({ it.rowIndex }, { it.number })).forEach { item ->
+        val cells = MutableList(maxOf(header.size, item.raw.size)) { index ->
+            item.raw.getOrNull(index) ?: ""
+        }
+        rows += cells.map { cellValue(it) }
+    }
+
+    val file = File(context.cacheDir, "exports/pallets-${LocalDate.now()}.xlsx")
+    Xlsx.write(file, listOf(Xlsx.Sheet("Паллеты", rows)))
     return file
 }
 
@@ -60,7 +91,7 @@ fun shareFile(context: Context, file: File, mime: String, title: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Выверка местоположений")
+        putExtra(Intent.EXTRA_SUBJECT, title)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, title))

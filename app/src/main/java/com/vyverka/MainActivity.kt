@@ -152,7 +152,8 @@ fun VyverkaScreen(
             forPallets = false,
             onCancel = { importOpen = false },
             onImport = { rows ->
-                store.replaceAll(com.vyverka.util.ImportParser.locations(rows))
+                val parsed = com.vyverka.util.ImportParser.locations(rows)
+                store.replaceAll(parsed.items, parsed.meta)
                 importOpen = false
             },
         )
@@ -188,7 +189,7 @@ fun VyverkaScreen(
                             Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт адресов")
                         }
                         IconButton(onClick = {
-                            val file = exportVyverka(context, items.toList())
+                            val file = exportVyverka(context, items.toList(), store.meta)
                             shareFile(
                                 context,
                                 file,
@@ -308,13 +309,15 @@ fun VyverkaScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    zone,
+                                    "${zone.code} — ${zone.title}",
                                     modifier = Modifier.weight(1f),
-                                    fontWeight = if (zone == item.zone) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (zone == item.zone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (zone.code == item.zone) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (zone.code == item.zone) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 14.sp,
                                 )
                                 TextButton(onClick = {
-                                    store.setZone(item.id, zone)
+                                    store.setZone(item.id, zone.code)
                                     zoneTarget = null
                                 }) { Text("Выбрать") }
                             }
@@ -340,18 +343,18 @@ fun VyverkaScreen(
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(modifier = Modifier.height(360.dp)) {
                         items(ZONES) { zone ->
-                            val count = items.count { it.zone == zone && !it.checked && !it.missing && it.quantity > 0 }
+                            val count = items.count { it.zone == zone.code && !it.checked && !it.missing && it.quantity > 0 }
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(zone, modifier = Modifier.weight(1f))
+                                Text("${zone.code} — ${zone.title}", modifier = Modifier.weight(1f), fontSize = 13.sp)
                                 Text("$count", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(
                                     enabled = count > 0,
                                     onClick = {
-                                        store.bulkZero(zone)
+                                        store.bulkZero(zone.code)
                                         bulkOpen = false
                                     },
                                 ) { Text("Обнулить") }
@@ -419,9 +422,16 @@ private fun LocationRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.code.isNotBlank()) {
+                        Text(
+                            "ШК ${item.code}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (item.quantity > 0) {
                         Text(
-                            "товар: ${if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity}",
+                            "  · поз: ${if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity}",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

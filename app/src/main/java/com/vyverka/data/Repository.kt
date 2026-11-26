@@ -4,18 +4,30 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 
+data class ImportMeta(
+    val header: List<String> = emptyList(),
+    val zoneCol: Int = -1,
+    val noteCol: Int = -1,
+)
+
 class Repository(context: Context) {
 
     private val helper = DbHelper(context.applicationContext)
 
     private val db get() = helper.writableDatabase
 
+    private fun encode(cells: List<String>): String = cells.joinToString("\u001F")
+
+    private fun decode(value: String): List<String> =
+        if (value.isEmpty()) emptyList() else value.split("\u001F")
+
     // ── местоположения ───────────────────────────────────────────────────────
 
     fun loadLocations(): List<LocationItem> {
         val result = mutableListOf<LocationItem>()
         db.rawQuery(
-            "SELECT id, address, zone, original_zone, quantity, checked, missing, note FROM locations ORDER BY id",
+            "SELECT id, code, address, zone, original_zone, quantity, checked, missing, note, row_index, raw " +
+                "FROM locations ORDER BY row_index, id",
             null,
         ).use { c ->
             while (c.moveToNext()) result += c.toLocation()
@@ -27,6 +39,7 @@ class Repository(context: Context) {
         db.update(
             "locations",
             ContentValues().apply {
+                put("code", item.code)
                 put("address", item.address)
                 put("zone", item.zone)
                 put("original_zone", item.originalZone)
@@ -34,13 +47,14 @@ class Repository(context: Context) {
                 put("checked", if (item.checked) 1 else 0)
                 put("missing", if (item.missing) 1 else 0)
                 put("note", item.note)
+                put("row_index", item.rowIndex)
+                put("raw", encode(item.raw))
             },
             "id = ?",
             arrayOf(item.id.toString()),
         )
     }
 
-    /** Полная замена базы адресов — для импорта файла. */
     fun replaceLocations(items: List<LocationItem>) {
         db.beginTransaction()
         try {
@@ -50,6 +64,7 @@ class Repository(context: Context) {
                     "locations",
                     null,
                     ContentValues().apply {
+                        put("code", item.code)
                         put("address", item.address)
                         put("zone", item.zone)
                         put("original_zone", item.originalZone)
@@ -57,6 +72,8 @@ class Repository(context: Context) {
                         put("checked", if (item.checked) 1 else 0)
                         put("missing", if (item.missing) 1 else 0)
                         put("note", item.note)
+                        put("row_index", item.rowIndex)
+                        put("raw", encode(item.raw))
                     },
                     android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
                 )
@@ -97,21 +114,22 @@ class Repository(context: Context) {
         )
     }
 
-    fun deleteDmp(id: Long) {
-        db.delete("dmp", "id = ?", arrayOf(id.toString()))
-    }
-
     // ── паллеты ──────────────────────────────────────────────────────────────
 
     fun loadPallets(): List<PalletItem> {
         val result = mutableListOf<PalletItem>()
-        db.rawQuery("SELECT id, number, quantity, state FROM pallets ORDER BY id", null).use { c ->
+        db.rawQuery(
+            "SELECT id, number, quantity, state, row_index, raw FROM pallets ORDER BY row_index, id",
+            null,
+        ).use { c ->
             while (c.moveToNext()) {
                 result += PalletItem(
                     id = c.getLong(0),
                     number = c.getString(1),
                     quantity = c.getDouble(2),
                     state = c.getInt(3),
+                    rowIndex = c.getInt(4),
+                    raw = decode(c.getString(5)),
                 )
             }
         }
@@ -125,6 +143,8 @@ class Repository(context: Context) {
                 put("number", item.number)
                 put("quantity", item.quantity)
                 put("state", item.state)
+                put("row_index", item.rowIndex)
+                put("raw", encode(item.raw))
             },
             "id = ?",
             arrayOf(item.id.toString()),
@@ -143,6 +163,8 @@ class Repository(context: Context) {
                         put("number", item.number)
                         put("quantity", item.quantity)
                         put("state", item.state)
+                        put("row_index", item.rowIndex)
+                        put("raw", encode(item.raw))
                     },
                     android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
                 )
@@ -153,14 +175,43 @@ class Repository(context: Context) {
         }
     }
 
+    // ── метаданные импорта (шапка и индексы колонок) ─────────────────────────
+
+    fun saveMeta(kind: String, meta: ImportMeta) {
+        db.insertWithOnConflict(
+            "meta",
+            null,
+            ContentValues().apply {
+                put("kind", kind)
+                put("header", encode(meta.header))
+                put("zone_col", meta.zoneCol)
+                put("note_col", meta.noteCol)
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    fun loadMeta(kind: String): ImportMeta {
+        db.rawQuery("SELECT header, zone_col, note_col FROM meta WHERE kind = ?", arrayOf(kind)).use { c ->
+            return if (c.moveToNext()) {
+                ImportMeta(decode(c.getString(0)), c.getInt(1), c.getInt(2))
+            } else {
+                ImportMeta()
+            }
+        }
+    }
+
     private fun Cursor.toLocation() = LocationItem(
         id = getLong(0),
-        address = getString(1),
-        zone = getString(2),
-        originalZone = getString(3),
-        quantity = getDouble(4),
-        checked = getInt(5) != 0,
-        missing = getInt(6) != 0,
-        note = getString(7),
+        code = getString(1),
+        address = getString(2),
+        zone = getString(3),
+        originalZone = getString(4),
+        quantity = getDouble(5),
+        checked = getInt(6) != 0,
+        missing = getInt(7) != 0,
+        note = getString(8),
+        rowIndex = getInt(9),
+        raw = decode(getString(10)),
     )
 }

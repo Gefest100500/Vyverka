@@ -73,11 +73,14 @@ class VyverkaStore(private val repo: Repository) {
         return count
     }
 
-    /** Замена всей базы адресов (импорт). */
-    fun replaceAll(newItems: List<LocationItem>) {
+    /** Замена всей базы адресов (импорт) + запоминание шапки файла. */
+    fun replaceAll(newItems: List<LocationItem>, meta: ImportMeta) {
         repo.replaceLocations(newItems)
+        repo.saveMeta("locations", meta)
         load()
     }
+
+    val meta: ImportMeta get() = repo.loadMeta("locations")
 }
 
 class DmpStore(private val repo: Repository) {
@@ -120,8 +123,11 @@ class PalletStore(private val repo: Repository) {
         repo.savePallet(updated)
     }
 
-    fun replaceAll(newItems: List<PalletItem>) {
+    fun replaceAll(newItems: List<PalletItem>, meta: ImportMeta) {
         repo.replacePallets(newItems)
+        repo.saveMeta("pallets", meta)
         load()
     }
+
+    val meta: ImportMeta get() = repo.loadMeta("pallets")
 }

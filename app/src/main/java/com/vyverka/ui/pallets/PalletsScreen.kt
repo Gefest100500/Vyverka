@@ -64,7 +64,8 @@ fun PalletsScreen(
             forPallets = true,
             onCancel = { importOpen = false },
             onImport = { rows ->
-                store.replaceAll(ImportParser.pallets(rows))
+                val parsed = ImportParser.pallets(rows)
+                store.replaceAll(parsed.items, parsed.meta)
                 importOpen = false
             },
         )
@@ -174,9 +175,9 @@ private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
                 )
                 Text(
                     if (item.quantity > 0) {
-                        "товар: ${if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity}"
+                        "поз: ${if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity}"
                     } else {
-                        "товар не указан"
+                        "позиции не указаны"
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

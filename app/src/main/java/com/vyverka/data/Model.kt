@@ -1,20 +1,32 @@
 package com.vyverka.data
 
+data class Zone(val code: String, val title: String)
+
 val ZONES = listOf(
-    "Зона 1", "Зона 2", "Зона 3", "Зона 4", "Зона 5", "Зона 6",
-    "Зона 7", "Зона 8", "Зона 9", "Зона 10", "Зона 11",
+    Zone("Алк", "Алкоголь"),
+    Zone("КиБ", "Косметика и Бытовая химия"),
+    Zone("Вк", "Весовые конфеты"),
+    Zone("Зам", "Заморозка"),
+    Zone("Нп", "Непрофиль"),
+    Zone("Охл", "Охлажденка"),
+    Zone("Пр", "Продукты"),
+    Zone("Сиг", "Сигареты"),
+    Zone("Фр", "Фреш"),
+    Zone("Алк нд", "Алкоголь НД"),
 )
 
+fun zoneTitle(codeOrTitle: String): String {
+    val zone = ZONES.firstOrNull { it.code.equals(codeOrTitle, ignoreCase = true) || it.title.equals(codeOrTitle, ignoreCase = true) }
+    return zone?.title ?: codeOrTitle
+}
+
 /**
- * Адрес вида `ТЗ*СТ*Р01*02*03`:
- *  - ТЗ/СТ — префикс объекта,
- *  - Р01 — ряд,
- *  - 02 — стеллаж в ряду,
- *  - 03 — полка на стеллаже.
- * Длина может отличаться, поэтому разбираем «с конца».
+ * Адрес вида `ТЗ•СК•Р01•02•39` (разделители — `•`, `*`, `·`).
+ * Ряд, стеллаж и полка — последние сегменты; длина бывает разной.
  */
 data class LocationItem(
     val id: Long,
+    val code: String = "",
     val address: String,
     val zone: String,
     val originalZone: String,
@@ -22,6 +34,18 @@ data class LocationItem(
     val checked: Boolean = false,
     val missing: Boolean = false,
     val note: String = "",
+    val rowIndex: Int = 0,
+    val raw: List<String> = emptyList(),
+)
+
+data class PalletItem(
+    val id: Long,
+    val number: String,
+    val quantity: Double,
+    /** 0 — не проверено, 1 — есть, 2 — нет. */
+    val state: Int = 0,
+    val rowIndex: Int = 0,
+    val raw: List<String> = emptyList(),
 )
 
 data class AddressParts(
@@ -31,23 +55,25 @@ data class AddressParts(
     val rackKey: String,
 ) {
     companion object {
+        private val separators = charArrayOf('*', '•', '·', '|')
+
         fun of(address: String): AddressParts {
-            val parts = address.split('*')
+            val parts = address.split(*separators).map { it.trim() }.filter { it.isNotEmpty() }
             val shelf = parts.getOrNull(parts.size - 1) ?: ""
             val rack = parts.getOrNull(parts.size - 2) ?: ""
             val row = parts.getOrNull(parts.size - 3) ?: ""
-            val rackKey = if (parts.size >= 2) parts.dropLast(1).joinToString("*") else address
+            val rackKey = if (parts.size >= 2) parts.dropLast(1).joinToString("•") else address
             return AddressParts(row, rack, shelf, rackKey)
         }
     }
 }
 
 fun naturalAddressCompare(a: String, b: String): Int {
-    val pa = a.split('*')
-    val pb = b.split('*')
+    val pa = a.split(*charArrayOf('*', '•', '·', '|'))
+    val pb = b.split(*charArrayOf('*', '•', '·', '|'))
     for (i in 0 until minOf(pa.size, pb.size)) {
-        val x = pa[i]
-        val y = pb[i]
+        val x = pa[i].trim()
+        val y = pb[i].trim()
         val nx = x.toIntOrNull()
         val ny = y.toIntOrNull()
         val cmp = if (nx != null && ny != null) nx.compareTo(ny) else x.compareTo(y)

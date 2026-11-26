@@ -6,18 +6,13 @@ import java.util.zip.ZipInputStream
 
 /**
  * Чтение таблиц без внешних библиотек: XLSX (zip + xml) и CSV/TSV.
- * Возвращает список строк, где каждая строка — список значений по колонкам.
+ * Разбор XML ручной (без регулярок) — иначе 7000 строк читаются слишком долго.
  */
 object TableReader {
 
     fun read(fileName: String, stream: InputStream): List<List<String>> {
         val bytes = stream.readBytes()
-        val lower = fileName.lowercase()
-        return when {
-            lower.endsWith(".xlsx") -> readXlsx(bytes)
-            lower.endsWith(".xls") -> readCsvOrTsv(bytes) // старый формат не поддерживаем — пробуем как текст
-            else -> readCsvOrTsv(bytes)
-        }
+        return if (fileName.lowercase().endsWith(".xlsx")) readXlsx(bytes) else readCsvOrTsv(bytes)
     }
 
     // ── XLSX ─────────────────────────────────────────────────────────────────
@@ -36,50 +31,112 @@ object TableReader {
             }
         }
 
-        val shared = entries["xl/sharedStrings.xml"]?.let { parseSharedStrings(String(it, Charsets.UTF_8)) } ?: emptyList()
+        val shared = entries["xl/sharedStrings.xml"]
+            ?.let { parseSharedStrings(String(it, Charsets.UTF_8)) }
+            ?: emptyList()
         val sheetKey = entries.keys.filter { it.startsWith("xl/worksheets/sheet") }.minOrNull()
             ?: return emptyList()
         return parseSheet(String(entries[sheetKey]!!, Charsets.UTF_8), shared)
     }
 
     private fun parseSharedStrings(xml: String): List<String> {
-        val result = mutableListOf<String>()
-        Regex("<si>(.*?)</si>", RegexOption.DOT_MATCHES_ALL).findAll(xml).forEach { si ->
-            val text = Regex("<t[^>]*>(.*?)</t>", RegexOption.DOT_MATCHES_ALL).findAll(si.groupValues[1])
-                .joinToString("") { unescape(it.groupValues[1]) }
-            result += text
+        val result = ArrayList<String>()
+        var index = 0
+        while (true) {
+            val start = xml.indexOf("<si", index).takeIf { it >= 0 } ?: break
+            val bodyStart = xml.indexOf('>', start).takeIf { it >= 0 } ?: break
+            val end = xml.indexOf("</si>", bodyStart).takeIf { it >= 0 } ?: break
+            result += collectText(xml.substring(bodyStart + 1, end)).ifEmpty { "" }
+            index = end + 5
         }
         return result
     }
 
-    private fun parseSheet(xml: String, shared: List<String>): List<List<String>> {
-        val rows = mutableListOf<List<String>>()
-        Regex("<row[^>]*>(.*?)</row>", RegexOption.DOT_MATCHES_ALL).findAll(xml).forEach { rowMatch ->
-            val cells = mutableMapOf<Int, String>()
-            Regex("<c([^>]*)>(.*?)</c>", RegexOption.DOT_MATCHES_ALL).findAll(rowMatch.groupValues[1]).forEach { cell ->
-                val attrs = cell.groupValues[1]
-                val body = cell.groupValues[2]
-                val ref = Regex("r=\"([A-Z]+)\\d+\"").find(attrs)?.groupValues?.get(1) ?: return@forEach
-                val type = Regex("t=\"([^\"]+)\"").find(attrs)?.groupValues?.get(1)
-                val column = columnIndex(ref)
-                val value = when (type) {
-                    "s" -> {
-                        val index = Regex("<v>(.*?)</v>").find(body)?.groupValues?.get(1)?.toIntOrNull()
-                        index?.let { shared.getOrNull(it) } ?: ""
-                    }
-                    "inlineStr" -> Regex("<t[^>]*>(.*?)</t>", RegexOption.DOT_MATCHES_ALL)
-                        .find(body)?.groupValues?.get(1)?.let { unescape(it) } ?: ""
-                    else -> Regex("<v>(.*?)</v>", RegexOption.DOT_MATCHES_ALL)
-                        .find(body)?.groupValues?.get(1)?.let { unescape(it) } ?: ""
-                }
-                cells[column] = value.trim()
+    private fun collectText(fragment: String): String {
+        val sb = StringBuilder()
+        var index = 0
+        while (true) {
+            val start = fragment.indexOf("<t", index).takeIf { it >= 0 } ?: break
+            val bodyStart = fragment.indexOf('>', start).takeIf { it >= 0 } ?: break
+            if (fragment.getOrNull(bodyStart - 1) == '/') {
+                index = bodyStart + 1
+                continue
             }
+            val end = fragment.indexOf("</t>", bodyStart).takeIf { it >= 0 } ?: break
+            sb.append(unescape(fragment.substring(bodyStart + 1, end)))
+            index = end + 4
+        }
+        return sb.toString()
+    }
+
+    private fun parseSheet(xml: String, shared: List<String>): List<List<String>> {
+        val rows = ArrayList<List<String>>()
+        var index = xml.indexOf("<sheetData")
+        if (index < 0) return emptyList()
+        index = xml.indexOf('>', index).takeIf { it >= 0 } ?: return emptyList()
+
+        while (true) {
+            val rowStart = xml.indexOf("<row", index).takeIf { it >= 0 } ?: break
+            val rowBodyStart = xml.indexOf('>', rowStart).takeIf { it >= 0 } ?: break
+            val rowEnd = xml.indexOf("</row>", rowBodyStart).takeIf { it >= 0 } ?: break
+            val body = xml.substring(rowBodyStart + 1, rowEnd)
+
+            val cells = HashMap<Int, String>()
+            var c = 0
+            while (true) {
+                val cellStart = body.indexOf("<c", c).takeIf { it >= 0 } ?: break
+                val cellBodyStart = body.indexOf('>', cellStart).takeIf { it >= 0 } ?: break
+                if (body.getOrNull(cellBodyStart - 1) == '/') {
+                    c = cellBodyStart + 1
+                    continue
+                }
+                val cellEnd = body.indexOf("</c>", cellBodyStart).takeIf { it >= 0 } ?: break
+                val attrs = body.substring(cellStart + 2, cellBodyStart)
+                val inner = body.substring(cellBodyStart + 1, cellEnd)
+
+                val ref = attribute(attrs, "r")
+                if (ref != null) {
+                    val column = columnIndex(ref.filter { it in 'A'..'Z' })
+                    val type = attribute(attrs, "t")
+                    val text = when (type) {
+                        "s" -> innerTag(inner, "v")?.toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
+                        "inlineStr" -> collectText(inner)
+                        "str" -> innerTag(inner, "v")?.let { unescape(it) } ?: ""
+                        else -> innerTag(inner, "v")?.let { unescape(it) } ?: ""
+                    }
+                    cells[column] = text.trim()
+                }
+                c = cellEnd + 4
+            }
+
             if (cells.isNotEmpty()) {
                 val max = cells.keys.max()
                 rows += (0..max).map { cells[it] ?: "" }
             }
+            index = rowEnd + 6
         }
         return rows
+    }
+
+    private fun attribute(attrs: String, name: String): String? {
+        val key = "$name=\""
+        val start = attrs.indexOf(key)
+        if (start < 0) return null
+        val valueStart = start + key.length
+        val end = attrs.indexOf('"', valueStart)
+        if (end < 0) return null
+        return attrs.substring(valueStart, end)
+    }
+
+    private fun innerTag(fragment: String, tag: String): String? {
+        val open = fragment.indexOf("<$tag")
+        if (open < 0) return null
+        val bodyStart = fragment.indexOf('>', open)
+        if (bodyStart < 0) return null
+        if (fragment.getOrNull(bodyStart - 1) == '/') return ""
+        val end = fragment.indexOf("</$tag>", bodyStart)
+        if (end < 0) return null
+        return fragment.substring(bodyStart + 1, end)
     }
 
     private fun columnIndex(letters: String): Int {
@@ -124,19 +181,37 @@ object TableReader {
     }
 
     private fun unescape(value: String): String {
-        var result = Regex("&#(\\d+);").replace(value) { match ->
-            val code = match.groupValues[1].toIntOrNull()
-            if (code == null) match.value else String(Character.toChars(code))
+        if (value.indexOf('&') < 0) return value
+        val sb = StringBuilder(value.length)
+        var i = 0
+        while (i < value.length) {
+            val ch = value[i]
+            if (ch == '&') {
+                val end = value.indexOf(';', i)
+                if (end > i && end - i <= 10) {
+                    val code = value.substring(i + 1, end)
+                    val replacement = when {
+                        code.startsWith("#x") || code.startsWith("#X") ->
+                            code.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
+                        code.startsWith("#") ->
+                            code.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                        code == "lt" -> "<"
+                        code == "gt" -> ">"
+                        code == "quot" -> "\""
+                        code == "apos" -> "'"
+                        code == "amp" -> "&"
+                        else -> null
+                    }
+                    if (replacement != null) {
+                        sb.append(replacement)
+                        i = end + 1
+                        continue
+                    }
+                }
+            }
+            sb.append(ch)
+            i++
         }
-        result = Regex("&#x([0-9a-fA-F]+);").replace(result) { match ->
-            val code = match.groupValues[1].toIntOrNull(16)
-            if (code == null) match.value else String(Character.toChars(code))
-        }
-        return result
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&amp;", "&")
+        return sb.toString()
     }
 }

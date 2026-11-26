@@ -11,13 +11,16 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             """
             CREATE TABLE locations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT NOT NULL DEFAULT '',
                 address TEXT NOT NULL,
-                zone TEXT NOT NULL,
-                original_zone TEXT NOT NULL,
+                zone TEXT NOT NULL DEFAULT '',
+                original_zone TEXT NOT NULL DEFAULT '',
                 quantity REAL NOT NULL DEFAULT 0,
                 checked INTEGER NOT NULL DEFAULT 0,
                 missing INTEGER NOT NULL DEFAULT 0,
-                note TEXT NOT NULL DEFAULT ''
+                note TEXT NOT NULL DEFAULT '',
+                row_index INTEGER NOT NULL DEFAULT 0,
+                raw TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -41,11 +44,24 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 number TEXT NOT NULL,
                 quantity REAL NOT NULL DEFAULT 0,
-                state INTEGER NOT NULL DEFAULT 0
+                state INTEGER NOT NULL DEFAULT 0,
+                row_index INTEGER NOT NULL DEFAULT 0,
+                raw TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
         db.execSQL("CREATE UNIQUE INDEX idx_pallets_number ON pallets(number)")
+
+        db.execSQL(
+            """
+            CREATE TABLE meta (
+                kind TEXT PRIMARY KEY,
+                header TEXT NOT NULL DEFAULT '',
+                zone_col INTEGER NOT NULL DEFAULT -1,
+                note_col INTEGER NOT NULL DEFAULT -1
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -62,10 +78,27 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_pallets_number ON pallets(number)")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE locations ADD COLUMN code TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE locations ADD COLUMN row_index INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE locations ADD COLUMN raw TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE pallets ADD COLUMN row_index INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE pallets ADD COLUMN raw TEXT NOT NULL DEFAULT ''")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS meta (
+                    kind TEXT PRIMARY KEY,
+                    header TEXT NOT NULL DEFAULT '',
+                    zone_col INTEGER NOT NULL DEFAULT -1,
+                    note_col INTEGER NOT NULL DEFAULT -1
+                )
+                """.trimIndent()
+            )
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
     }
 }

@@ -1,55 +1,77 @@
 package com.vyverka.util
 
+import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletItem
 
+class LocationsImport(
+    val meta: ImportMeta,
+    val items: List<LocationItem>,
+)
+
+class PalletsImport(
+    val meta: ImportMeta,
+    val items: List<PalletItem>,
+)
+
 /**
- * Разбор таблицы в модели приложения. Колонки ищутся по заголовкам,
- * если заголовка нет — берутся по порядку.
+ * Разбор реальных выгрузок модуля инвентаризации.
+ * Колонки ищутся по названиям заголовков, строки сохраняются целиком
+ * (для обратной выгрузки «как было»).
  */
 object ImportParser {
 
-    private val addressKeys = listOf("адрес", "местополож", "address", "location")
-    private val zoneKeys = listOf("зон", "zone")
-    private val quantityKeys = listOf("колич", "кол-во", "количество", "qty", "quantity", "товар")
-    private val palletKeys = listOf("паллет", "pallet", "номер", "№")
+    private val addressKeys = listOf("наименование мп", "адрес", "местополож", "address")
+    private val codeKeys = listOf("штрих код", "штрихкод", "barcode")
+    private val analyticalZoneKeys = listOf("аналитическая зона")
+    private val noteKeys = listOf("примечание")
+    private val quantityKeys = listOf("тов. поз", "тов поз", "колич", "кол-во", "qty")
+    private val palletKeys = listOf("№ паллеты", "паллет", "номер")
 
-    fun locations(rows: List<List<String>>): List<LocationItem> {
-        if (rows.isEmpty()) return emptyList()
-        val headerIndex = rows.indexOfFirst { row -> row.any { cell -> isAddressHeader(cell) } }
+    fun locations(rows: List<List<String>>): LocationsImport {
+        if (rows.isEmpty()) return LocationsImport(ImportMeta(), emptyList())
+        val headerIndex = rows.indexOfFirst { row -> row.any { isAddressHeader(it) } }
         val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
         val start = if (headerIndex >= 0) headerIndex + 1 else 0
 
-        val addressCol = findColumn(header, addressKeys) ?: 0
-        val zoneCol = findColumn(header, zoneKeys) ?: 1
-        val qtyCol = findColumn(header, quantityKeys) ?: 2
+        val addressCol = findColumn(header, addressKeys) ?: 3
+        val codeCol = findColumn(header, codeKeys) ?: 2
+        val zoneCol = findColumn(header, analyticalZoneKeys) ?: -1
+        val noteCol = findColumn(header, noteKeys) ?: -1
+        val qtyCol = findColumn(header, quantityKeys) ?: 4
 
         val result = LinkedHashMap<String, LocationItem>()
         for (index in start until rows.size) {
             val row = rows[index]
             val address = row.getOrNull(addressCol)?.trim().orEmpty()
             if (address.isEmpty()) continue
-            val zone = row.getOrNull(zoneCol)?.trim().orEmpty()
-            val quantity = parseQuantity(row.getOrNull(qtyCol))
+            val zone = if (zoneCol >= 0) row.getOrNull(zoneCol)?.trim().orEmpty() else ""
             result[address.uppercase()] = LocationItem(
                 id = 0L,
+                code = row.getOrNull(codeCol)?.trim().orEmpty(),
                 address = address,
                 zone = zone,
                 originalZone = zone,
-                quantity = quantity,
+                quantity = parseQuantity(row.getOrNull(qtyCol)),
+                rowIndex = index,
+                raw = row,
             )
         }
-        return result.values.toList()
+        return LocationsImport(
+            ImportMeta(header = header, zoneCol = zoneCol, noteCol = noteCol),
+            result.values.toList(),
+        )
     }
 
-    fun pallets(rows: List<List<String>>): List<PalletItem> {
-        if (rows.isEmpty()) return emptyList()
-        val headerIndex = rows.indexOfFirst { row -> row.any { cell -> isPalletHeader(cell) } }
+    fun pallets(rows: List<List<String>>): PalletsImport {
+        if (rows.isEmpty()) return PalletsImport(ImportMeta(), emptyList())
+        val headerIndex = rows.indexOfFirst { row -> row.any { isPalletHeader(it) } }
         val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
         val start = if (headerIndex >= 0) headerIndex + 1 else 0
 
-        val numberCol = findColumn(header, palletKeys) ?: 0
-        val qtyCol = findColumn(header, quantityKeys) ?: 1
+        val numberCol = findColumn(header, palletKeys) ?: 4
+        val qtyCol = findColumn(header, quantityKeys) ?: 6
+        val noteCol = findColumn(header, noteKeys) ?: -1
 
         val result = LinkedHashMap<String, PalletItem>()
         for (index in start until rows.size) {
@@ -60,12 +82,16 @@ object ImportParser {
                 id = 0L,
                 number = number,
                 quantity = parseQuantity(row.getOrNull(qtyCol)),
+                rowIndex = index,
+                raw = row,
             )
         }
-        return result.values.toList()
+        return PalletsImport(
+            ImportMeta(header = header, zoneCol = -1, noteCol = noteCol),
+            result.values.toList(),
+        )
     }
 
-    /** Человекочитаемое описание распознанных колонок — для предпросмотра. */
     fun describe(rows: List<List<String>>, forPallets: Boolean): String {
         if (rows.isEmpty()) return "Файл пустой"
         val headerIndex = rows.indexOfFirst { row ->
@@ -75,13 +101,13 @@ object ImportParser {
         return if (header.isEmpty()) {
             "Заголовок не найден — беру колонки по порядку"
         } else {
-            "Колонки: " + header.joinToString(" | ") { it.ifBlank { "—" } }
+            "Колонки: " + header.filter { it.isNotBlank() }.take(8).joinToString(" | ")
         }
     }
 
     private fun isAddressHeader(cell: String): Boolean {
         val value = cell.lowercase()
-        return addressKeys.any { value.contains(it) }
+        return addressKeys.any { value.contains(it) } || value.contains("штрих код")
     }
 
     private fun isPalletHeader(cell: String): Boolean {
@@ -91,7 +117,7 @@ object ImportParser {
 
     private fun findColumn(header: List<String>, keys: List<String>): Int? {
         val index = header.indexOfFirst { cell ->
-            val value = cell.lowercase()
+            val value = cell.lowercase().replace('\u00A0', ' ')
             keys.any { value.contains(it) }
         }
         return if (index >= 0) index else null
@@ -99,6 +125,8 @@ object ImportParser {
 
     private fun parseQuantity(raw: String?): Double {
         val value = raw?.trim()?.replace(',', '.') ?: return 0.0
-        return value.toDoubleOrNull() ?: value.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+        return value.toDoubleOrNull()
+            ?: value.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+            ?: 0.0
     }
 }
