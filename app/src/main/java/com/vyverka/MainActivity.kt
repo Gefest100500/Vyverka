@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -143,6 +144,20 @@ fun VyverkaScreen(
 ) {
     val context = LocalContext.current
     val items = store.items
+    var importOpen by remember { mutableStateOf(false) }
+
+    if (importOpen) {
+        com.vyverka.ui.imports.ImportScreen(
+            title = "Импорт адресов",
+            forPallets = false,
+            onCancel = { importOpen = false },
+            onImport = { rows ->
+                store.replaceAll(com.vyverka.util.ImportParser.locations(rows))
+                importOpen = false
+            },
+        )
+        return
+    }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
@@ -169,6 +184,9 @@ fun VyverkaScreen(
                     title = { Text("Выверка", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = { importOpen = true }) {
+                            Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт адресов")
+                        }
                         IconButton(onClick = {
                             val file = exportVyverka(context, items.toList())
                             shareFile(

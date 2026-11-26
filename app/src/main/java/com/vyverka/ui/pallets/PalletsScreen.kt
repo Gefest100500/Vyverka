@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import com.vyverka.AppNavBar
 import com.vyverka.data.PalletItem
 import com.vyverka.data.PalletStore
+import com.vyverka.ui.imports.ImportScreen
+import com.vyverka.util.ImportParser
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +56,21 @@ fun PalletsScreen(
 ) {
     val items = store.items
     var query by remember { mutableStateOf("") }
+    var importOpen by remember { mutableStateOf(false) }
+
+    if (importOpen) {
+        ImportScreen(
+            title = "Импорт паллет",
+            forPallets = true,
+            onCancel = { importOpen = false },
+            onImport = { rows ->
+                store.replaceAll(ImportParser.pallets(rows))
+                importOpen = false
+            },
+        )
+        return
+    }
+
     val visible = items.filter { query.isBlank() || it.number.contains(query.trim(), ignoreCase = true) }
     val done = items.count { it.state != 0 }
 
@@ -64,6 +82,9 @@ fun PalletsScreen(
                     title = { Text("Выверка паллет", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = { importOpen = true }) {
+                            Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт паллет")
+                        }
                         Text(
                             "$done / ${items.size}",
                             fontSize = 14.sp,
