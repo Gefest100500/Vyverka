@@ -101,6 +101,58 @@ class Repository(context: Context) {
         db.delete("dmp", "id = ?", arrayOf(id.toString()))
     }
 
+    // ── паллеты ──────────────────────────────────────────────────────────────
+
+    fun loadPallets(): List<PalletItem> {
+        val result = mutableListOf<PalletItem>()
+        db.rawQuery("SELECT id, number, quantity, state FROM pallets ORDER BY id", null).use { c ->
+            while (c.moveToNext()) {
+                result += PalletItem(
+                    id = c.getLong(0),
+                    number = c.getString(1),
+                    quantity = c.getDouble(2),
+                    state = c.getInt(3),
+                )
+            }
+        }
+        return result
+    }
+
+    fun savePallet(item: PalletItem) {
+        db.update(
+            "pallets",
+            ContentValues().apply {
+                put("number", item.number)
+                put("quantity", item.quantity)
+                put("state", item.state)
+            },
+            "id = ?",
+            arrayOf(item.id.toString()),
+        )
+    }
+
+    fun replacePallets(items: List<PalletItem>) {
+        db.beginTransaction()
+        try {
+            db.delete("pallets", null, null)
+            items.forEach { item ->
+                db.insertWithOnConflict(
+                    "pallets",
+                    null,
+                    ContentValues().apply {
+                        put("number", item.number)
+                        put("quantity", item.quantity)
+                        put("state", item.state)
+                    },
+                    android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private fun Cursor.toLocation() = LocationItem(
         id = getLong(0),
         address = getString(1),

@@ -72,7 +72,6 @@ class VyverkaStore(private val repo: Repository) {
 }
 
 class DmpStore(private val repo: Repository) {
-
     val items: SnapshotStateList<DmpItem> = mutableStateListOf()
 
     fun load() {
@@ -92,5 +91,28 @@ class DmpStore(private val repo: Repository) {
             // перечитываем, чтобы получить настоящий id из базы
             load()
         }
+    }
+}
+
+class PalletStore(private val repo: Repository) {
+
+    val items: SnapshotStateList<PalletItem> = mutableStateListOf()
+
+    fun load() {
+        items.clear()
+        items.addAll(repo.loadPallets())
+    }
+
+    fun setState(id: Long, state: Int) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = items[index].copy(state = state)
+        items[index] = updated
+        repo.savePallet(updated)
+    }
+
+    fun replaceAll(newItems: List<PalletItem>) {
+        repo.replacePallets(newItems)
+        load()
     }
 }

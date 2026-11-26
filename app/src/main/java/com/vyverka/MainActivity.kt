@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
@@ -60,10 +61,12 @@ import androidx.compose.ui.unit.sp
 import com.vyverka.data.AddressParts
 import com.vyverka.data.DmpStore
 import com.vyverka.data.LocationItem
+import com.vyverka.data.PalletStore
 import com.vyverka.data.Repository
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.ZONES
 import com.vyverka.ui.dmp.DmpScreen
+import com.vyverka.ui.pallets.PalletsScreen
 import com.vyverka.ui.theme.VyverkaTheme
 import com.vyverka.util.exportVyverka
 import com.vyverka.util.shareFile
@@ -96,11 +99,13 @@ fun VyverkaApp() {
     val context = LocalContext.current
     val repo = remember { Repository(context) }
     val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
+    val palletStore = remember { PalletStore(repo).apply { load() } }
     val dmpStore = remember { DmpStore(repo).apply { load() } }
     var tab by remember { mutableIntStateOf(0) }
 
     when (tab) {
         0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it })
+        1 -> PalletsScreen(store = palletStore, tab = tab, onTab = { tab = it })
         else -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
     }
 }
@@ -117,6 +122,12 @@ fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
         NavigationBarItem(
             selected = selected == 1,
             onClick = { onSelect(1) },
+            icon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
+            label = { Text("Паллеты") },
+        )
+        NavigationBarItem(
+            selected = selected == 2,
+            onClick = { onSelect(2) },
             icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
             label = { Text("ДМП") },
         )
