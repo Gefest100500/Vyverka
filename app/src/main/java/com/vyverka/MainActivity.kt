@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -32,6 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,10 +44,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,9 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.data.AddressParts
+import com.vyverka.data.DmpItem
 import com.vyverka.data.LocationItem
 import com.vyverka.data.ZONES
+import com.vyverka.data.demoDmp
 import com.vyverka.data.naturalAddressCompare
+import com.vyverka.ui.dmp.DmpScreen
 import com.vyverka.ui.theme.VyverkaTheme
 import com.vyverka.util.exportVyverka
 import com.vyverka.util.shareFile
@@ -105,11 +114,44 @@ private enum class Filter(val title: String) {
     MISSING("Нет адреса"),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VyverkaApp() {
+    var tab by remember { mutableIntStateOf(0) }
+    val vyverkaItems = remember { mutableStateListOf<LocationItem>().apply { addAll(demoItems()) } }
+    val dmpItems = remember { mutableStateListOf<DmpItem>().apply { addAll(demoDmp()) } }
+
+    when (tab) {
+        0 -> VyverkaScreen(items = vyverkaItems, tab = tab, onTab = { tab = it })
+        else -> DmpScreen(items = dmpItems, tab = tab, onTab = { tab = it })
+    }
+}
+
+@Composable
+fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBarItem(
+            selected = selected == 0,
+            onClick = { onSelect(0) },
+            icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
+            label = { Text("Выверка") },
+        )
+        NavigationBarItem(
+            selected = selected == 1,
+            onClick = { onSelect(1) },
+            icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
+            label = { Text("ДМП") },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VyverkaScreen(
+    items: SnapshotStateList<LocationItem>,
+    tab: Int,
+    onTab: (Int) -> Unit,
+) {
     val context = LocalContext.current
-    val items = remember { mutableStateListOf<LocationItem>().apply { addAll(demoItems()) } }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var noteTarget by remember { mutableStateOf<LocationItem?>(null) }
@@ -166,17 +208,20 @@ fun VyverkaApp() {
             }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Изменено зон: $changedCount", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$checkedCount из $total проверено", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Column {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Изменено зон: $changedCount", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$checkedCount из $total проверено", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        TextButton(onClick = { bulkOpen = true }) { Text("Обнулить по зоне") }
                     }
-                    TextButton(onClick = { bulkOpen = true }) { Text("Обнулить по зоне") }
                 }
+                AppNavBar(selected = tab, onSelect = onTab)
             }
         },
     ) { padding ->
