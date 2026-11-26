@@ -217,7 +217,7 @@ fun VyverkaScreen(
     val junkItems = items.filterNot { AddressParts.of(it.address).isWork }
 
     val total = workItems.size
-    val checkedCount = workItems.count { it.checked }
+    val checkedCount = workItems.count { store.isDone(it) }
     val changedCount = workItems.count { it.zone.isNotBlank() && it.zone != it.originalZone }
 
     val visible = remember(items.toList(), filter) {
@@ -225,7 +225,7 @@ fun VyverkaScreen(
         val work = list.filter { AddressParts.of(it.address).isWork }
         when (filter) {
             Filter.ALL -> work
-            Filter.PENDING -> work.filter { !it.checked && !it.missing }
+            Filter.PENDING -> work.filter { !store.isDone(it) }
             Filter.CHANGED -> work.filter { it.zone.isNotBlank() && it.zone != it.originalZone }
             Filter.MISSING -> work.filter { it.missing }
             Filter.JUNK -> list.filterNot { AddressParts.of(it.address).isWork }
@@ -361,6 +361,7 @@ fun VyverkaScreen(
                             item = item,
                             onCheck = { value ->
                                 store.update(item.id) { it.copy(checked = value, missing = false) }
+                                if (value && item.zone.isBlank()) zoneTarget = item
                             },
                             onZoneClick = { zoneTarget = item },
                             onMissing = { store.toggleMissing(item.id) },
@@ -429,6 +430,10 @@ fun VyverkaScreen(
                     ) {
                         Button(onClick = {
                             store.update(item.id) { it.copy(checked = true, missing = false) }
+                            if (item.zone.isBlank()) {
+                                zoneTarget = item
+                                scannedId = null
+                            }
                         }) { Text("Верно") }
                         OutlinedButton(onClick = { store.toggleNoShk(item.id) }) { Text("Нет ШК") }
                         IconButton(
@@ -493,7 +498,7 @@ fun VyverkaScreen(
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(modifier = Modifier.height(360.dp)) {
                         items(ZONES) { zone ->
-                            val count = items.count { it.zone == zone.code && !it.checked && !it.missing && it.quantity > 0 }
+                            val count = items.count { zoneCode(it.zone).equals(zone.code, true) && !it.checked && !it.missing }
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +557,7 @@ private fun LocationRow(
 ) {
     val background = when {
         item.missing -> MaterialTheme.colorScheme.errorContainer
-        item.checked -> MaterialTheme.colorScheme.tertiaryContainer
+        item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surface
     }
 

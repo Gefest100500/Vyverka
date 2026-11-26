@@ -31,6 +31,10 @@ class VyverkaStore(private val repo: Repository) {
         }
     }
 
+    /** Проверено = есть зона и отмечено, либо адреса нет. */
+    fun isDone(item: LocationItem): Boolean =
+        item.missing || (item.checked && item.zone.isNotBlank())
+
     fun setZone(id: Long, zone: String) = update(id) {
         it.copy(zone = zone, checked = true, missing = false)
     }
@@ -63,7 +67,7 @@ class VyverkaStore(private val repo: Repository) {
         var count = 0
         for (index in items.indices) {
             val current = items[index]
-            if (current.zone == zone && !current.checked && !current.missing && current.quantity > 0) {
+            if (zoneCode(current.zone).equals(zone, ignoreCase = true) && !current.checked && !current.missing) {
                 val updated = current.copy(note = "Обнулить")
                 items[index] = updated
                 repo.saveLocation(updated)
