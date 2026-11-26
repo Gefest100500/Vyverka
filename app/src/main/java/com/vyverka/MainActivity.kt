@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -376,20 +377,31 @@ fun VyverkaScreen(
                         Text("Примечание: ${item.note}", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Button(onClick = {
                             store.update(item.id) { it.copy(checked = true, missing = false) }
                         }) { Text("Верно") }
                         OutlinedButton(onClick = { store.toggleNoShk(item.id) }) { Text("Нет ШК") }
+                        IconButton(
+                            onClick = { store.toggleMissing(item.id) },
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "Нет адреса",
+                                tint = if (item.missing) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.error.copy(alpha = 0.55f),
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { store.toggleMissing(item.id) }) { Text("Нет адреса") }
-                        TextButton(onClick = {
-                            zoneTarget = item
-                            scannedId = null
-                        }) { Text("Сменить зону") }
-                    }
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = {
+                        zoneTarget = item
+                        scannedId = null
+                    }) { Text("Сменить зону") }
                 }
             },
             confirmButton = {
