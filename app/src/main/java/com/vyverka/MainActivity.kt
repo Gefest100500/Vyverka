@@ -550,10 +550,9 @@ private fun LocationRow(
     onMissing: () -> Unit,
     onNoShk: () -> Unit,
 ) {
-    val changed = item.zone != item.originalZone
     val background = when {
         item.missing -> MaterialTheme.colorScheme.errorContainer
-        changed -> MaterialTheme.colorScheme.tertiaryContainer
+        item.checked -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surface
     }
 
