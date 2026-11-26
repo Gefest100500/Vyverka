@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -45,11 +46,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vyverka.data.AddressParts
+import com.vyverka.data.LocationItem
+import com.vyverka.data.ZONES
+import com.vyverka.data.naturalAddressCompare
 import com.vyverka.ui.theme.VyverkaTheme
+import com.vyverka.util.exportVyverka
+import com.vyverka.util.shareFile
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,37 +73,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// ── модель (демо, до импорта файла) ─────────────────────────────────────────
-
-val ZONES = listOf(
-    "Зона 1", "Зона 2", "Зона 3", "Зона 4", "Зона 5", "Зона 6",
-    "Зона 7", "Зона 8", "Зона 9", "Зона 10", "Зона 11",
-)
-
-data class LocationItem(
-    val id: Long,
-    val address: String,
-    val zone: String,
-    val originalZone: String,
-    val quantity: Double,
-    val checked: Boolean = false,
-    val missing: Boolean = false,
-    val note: String = "",
-)
-
-fun naturalAddressCompare(a: String, b: String): Int {
-    val pa = a.split('*')
-    val pb = b.split('*')
-    for (i in 0 until minOf(pa.size, pb.size)) {
-        val x = pa[i]
-        val y = pb[i]
-        val nx = x.toIntOrNull()
-        val ny = y.toIntOrNull()
-        val cmp = if (nx != null && ny != null) nx.compareTo(ny) else x.compareTo(y)
-        if (cmp != 0) return cmp
-    }
-    return pa.size.compareTo(pb.size)
-}
+// ── демо-данные до импорта файла ────────────────────────────────────────────
 
 private fun demoItems(): List<LocationItem> {
     val result = mutableListOf<LocationItem>()
@@ -130,6 +108,7 @@ private enum class Filter(val title: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VyverkaApp() {
+    val context = LocalContext.current
     val items = remember { mutableStateListOf<LocationItem>().apply { addAll(demoItems()) } }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
@@ -158,6 +137,17 @@ fun VyverkaApp() {
                     title = { Text("Выверка", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = {
+                            val file = exportVyverka(context, items.toList())
+                            shareFile(
+                                context,
+                                file,
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "Выгрузить выверку",
+                            )
+                        }) {
+                            Icon(Icons.Outlined.FileDownload, contentDescription = "Выгрузить в Excel")
+                        }
                         Text(
                             "$checkedCount / $total",
                             fontSize = 14.sp,
@@ -208,7 +198,7 @@ fun VyverkaApp() {
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val racks = visible.groupBy { it.address.substringBeforeLast('*', it.address) }
+                val racks = visible.groupBy { AddressParts.of(it.address).rackKey }
                 racks.forEach { (rack, rackItems) ->
                     item(key = "rack_$rack") {
                         RackHeader(
@@ -217,7 +207,7 @@ fun VyverkaApp() {
                             onMarkAll = {
                                 for (index in items.indices) {
                                     val current = items[index]
-                                    if (current.address.startsWith("$rack*") && !current.missing && !current.checked) {
+                                    if (AddressParts.of(current.address).rackKey == rack && !current.missing && !current.checked) {
                                         items[index] = current.copy(checked = true)
                                     }
                                 }
@@ -398,7 +388,7 @@ private fun LocationRow(
     val changed = item.zone != item.originalZone
     val background = when {
         item.missing -> MaterialTheme.colorScheme.errorContainer
-        changed -> MaterialTheme.colorScheme.secondaryContainer
+        changed -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surface
     }
 
