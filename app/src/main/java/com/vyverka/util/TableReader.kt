@@ -12,7 +12,44 @@ object TableReader {
 
     fun read(fileName: String, stream: InputStream): List<List<String>> {
         val bytes = stream.readBytes()
-        return if (fileName.lowercase().endsWith(".xlsx")) readXlsx(bytes) else readCsvOrTsv(bytes)
+        val lower = fileName.lowercase()
+        return when {
+            lower.endsWith(".xlsx") -> readXlsx(bytes)
+            lower.endsWith(".xls") -> readXls(bytes)
+            else -> readCsvOrTsv(bytes)
+        }
+    }
+
+    // ── XLS (BIFF8) через JExcelApi ──────────────────────────────────────────
+
+    private fun readXls(bytes: ByteArray): List<List<String>> {
+        val book = jxl.Workbook.getWorkbook(ByteArrayInputStream(bytes))
+        try {
+            if (book.numberOfSheets == 0) return emptyList()
+            val sheet = book.getSheet(0)
+            val rows = ArrayList<List<String>>(sheet.rows)
+            for (row in 0 until sheet.rows) {
+                val cells = ArrayList<String>(sheet.columns)
+                for (column in 0 until sheet.columns) {
+                    val cell = sheet.getCell(column, row)
+                    cells += when (cell) {
+                        is jxl.NumberCell -> {
+                            val value = cell.value
+                            if (value == Math.floor(value) && !value.isInfinite()) {
+                                value.toLong().toString()
+                            } else {
+                                value.toString()
+                            }
+                        }
+                        else -> cell.contents?.trim().orEmpty()
+                    }
+                }
+                rows += cells
+            }
+            return rows
+        } finally {
+            book.close()
+        }
     }
 
     // ── XLSX ─────────────────────────────────────────────────────────────────

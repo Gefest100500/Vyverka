@@ -13,7 +13,12 @@ object GitHubClient {
     private const val API = "https://api.github.com"
 
     fun listFiles(repo: String, path: String, branch: String, token: String): List<RemoteFile> {
-        val url = "$API/repos/$repo/contents/$path?ref=$branch"
+        val cleanPath = path.trim().trim('/')
+        val url = if (cleanPath.isEmpty()) {
+            "$API/repos/$repo/contents?ref=$branch"
+        } else {
+            "$API/repos/$repo/contents/$cleanPath?ref=$branch"
+        }
         val text = request(url, token).inputStream.bufferedReader().use { it.readText() }
         val array = JSONArray(text)
         val files = mutableListOf<RemoteFile>()

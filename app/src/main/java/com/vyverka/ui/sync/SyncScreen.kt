@@ -94,9 +94,10 @@ fun SyncScreen(
                     GitHubClient.listFiles(repo, path, settings.branch, settings.token)
                 }
                 val targets = files.filter {
-                    it.name.endsWith(".xlsx", true) || it.name.endsWith(".csv", true)
+                    it.name.endsWith(".xlsx", true) || it.name.endsWith(".xls", true) ||
+                        it.name.endsWith(".csv", true)
                 }
-                if (targets.isEmpty()) error("В папке /$path нет файлов xlsx или csv")
+                if (targets.isEmpty()) error("В папке /${path.ifBlank { "корень" }} нет файлов xls, xlsx или csv")
 
                 var locations = 0
                 var pallets = 0

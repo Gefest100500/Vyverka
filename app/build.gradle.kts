@@ -57,6 +57,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("net.sourceforge.jexcelapi:jxl:2.6.12")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
