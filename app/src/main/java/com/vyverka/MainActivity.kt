@@ -26,9 +26,11 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -38,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -162,6 +165,31 @@ fun VyverkaScreen(
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
+    var scannedId by remember { mutableStateOf<Long?>(null) }
+
+    if (scanning) {
+        com.vyverka.ui.scanner.BarcodeScannerScreen(
+            onCode = { code ->
+                scanning = false
+                val value = code.trim()
+                val found = items.firstOrNull {
+                    it.code.equals(value, ignoreCase = true) || it.address.equals(value, ignoreCase = true)
+                }
+                if (found != null) {
+                    scannedId = found.id
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Адрес не найден: $value",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+            onBack = { scanning = false },
+        )
+        return
+    }
 
     val total = items.size
     val checkedCount = items.count { it.checked }
@@ -185,6 +213,9 @@ fun VyverkaScreen(
                     title = { Text("Выверка", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = { scanning = true }) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
+                        }
                         IconButton(onClick = { importOpen = true }) {
                             Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт адресов")
                         }
@@ -326,6 +357,44 @@ fun VyverkaScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { zoneTarget = null }) { Text("Отмена") } },
+        )
+    }
+
+    items.firstOrNull { it.id == scannedId }?.let { item ->
+        AlertDialog(
+            onDismissRequest = { scannedId = null },
+            title = { Text(item.address, fontFamily = FontFamily.Monospace, fontSize = 17.sp) },
+            text = {
+                Column {
+                    Text("ШК ${item.code}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Зона: ${item.zone.ifBlank { "нет зоны" }}   ·   поз: " +
+                            if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity.toString(),
+                        fontSize = 13.sp,
+                    )
+                    if (item.note.isNotEmpty()) {
+                        Text("Примечание: ${item.note}", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            store.update(item.id) { it.copy(checked = true, missing = false) }
+                        }) { Text("Верно") }
+                        OutlinedButton(onClick = { store.toggleNoShk(item.id) }) { Text("Нет ШК") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { store.toggleMissing(item.id) }) { Text("Нет адреса") }
+                        TextButton(onClick = {
+                            zoneTarget = item
+                            scannedId = null
+                        }) { Text("Сменить зону") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { scannedId = null }) { Text("Закрыть") }
+            },
         )
     }
 
