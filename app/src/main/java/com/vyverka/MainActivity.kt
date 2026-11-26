@@ -420,7 +420,7 @@ private fun LocationRow(
             }
             AssistChip(
                 onClick = onZoneClick,
-                label = { Text(item.zone, fontSize = 12.sp) },
+                label = { Text(item.zone.ifBlank { "нет зоны" }, fontSize = 12.sp) },
             )
             IconButton(onClick = onNoShk, modifier = Modifier.size(40.dp)) {
                 Icon(
