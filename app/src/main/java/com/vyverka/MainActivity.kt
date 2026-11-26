@@ -208,23 +208,44 @@ fun VyverkaApp() {
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(visible, key = { it.id }) { item ->
-                    LocationRow(
-                        item = item,
-                        onCheck = { value ->
-                            val index = items.indexOfFirst { it.id == item.id }
-                            if (index >= 0) items[index] = items[index].copy(checked = value, missing = false)
-                        },
-                        onZoneClick = { zoneTarget = item },
-                        onMissing = {
-                            val index = items.indexOfFirst { it.id == item.id }
-                            if (index >= 0) {
-                                val current = items[index]
-                                items[index] = current.copy(missing = !current.missing, checked = false)
-                            }
-                        },
-                        onMore = { noteTarget = item },
-                    )
+                val racks = visible.groupBy { it.address.substringBeforeLast('*', it.address) }
+                racks.forEach { (rack, rackItems) ->
+                    item(key = "rack_$rack") {
+                        RackHeader(
+                            rack = rack,
+                            items = rackItems,
+                            onMarkAll = {
+                                for (index in items.indices) {
+                                    val current = items[index]
+                                    if (current.address.startsWith("$rack*") && !current.missing && !current.checked) {
+                                        items[index] = current.copy(checked = true)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    items(rackItems, key = { it.id }) { item ->
+                        LocationRow(
+                            item = item,
+                            onCheck = { value ->
+                                val index = items.indexOfFirst { it.id == item.id }
+                                if (index >= 0) items[index] = items[index].copy(checked = value, missing = false)
+                            },
+                            onZoneClick = { zoneTarget = item },
+                            onMissing = {
+                                val index = items.indexOfFirst { it.id == item.id }
+                                if (index >= 0) {
+                                    val current = items[index]
+                                    items[index] = if (current.missing) {
+                                        current.copy(missing = false, note = if (current.note == "Обнулить") "" else current.note)
+                                    } else {
+                                        current.copy(missing = true, checked = false, note = "Обнулить")
+                                    }
+                                }
+                            },
+                            onMore = { noteTarget = item },
+                        )
+                    }
                 }
             }
         }
@@ -339,6 +360,30 @@ fun VyverkaApp() {
             },
             confirmButton = { TextButton(onClick = { bulkOpen = false }) { Text("Закрыть") } },
         )
+    }
+}
+
+@Composable
+private fun RackHeader(rack: String, items: List<LocationItem>, onMarkAll: () -> Unit) {
+    val done = items.count { it.checked }
+    val pending = items.any { !it.checked && !it.missing }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            rack,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text("$done/${items.size}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(4.dp))
+        TextButton(onClick = onMarkAll, enabled = pending) {
+            Text("Всё", fontSize = 12.sp)
+        }
     }
 }
 
