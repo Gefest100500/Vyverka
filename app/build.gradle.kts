@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val secrets = Properties().apply {
+    val file = rootProject.file("secrets.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun secret(key: String, fallback: String = ""): String =
+    (secrets.getProperty(key) ?: fallback).replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.vyverka"
@@ -14,6 +24,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "GITHUB_TOKEN", "\"${secret("github.token")}\"")
+        buildConfigField("String", "GITHUB_REPO", "\"${secret("github.repo")}\"")
+        buildConfigField("String", "GITHUB_BRANCH", "\"${secret("github.branch", "main")}\"")
+        buildConfigField("String", "GITHUB_IN_PATH", "\"${secret("github.path", "in")}\"")
+        buildConfigField("String", "MAIL_TO", "\"${secret("mail.to")}\"")
     }
 
     compileOptions {
@@ -23,6 +39,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

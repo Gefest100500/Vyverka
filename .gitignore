@@ -20,3 +20,6 @@ local.properties
 /*.csv
 /*.xlsx
 /*.log
+
+# секреты сборки
+secrets.properties

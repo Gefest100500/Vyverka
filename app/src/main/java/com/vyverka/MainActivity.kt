@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -108,9 +109,38 @@ fun VyverkaApp() {
     val palletStore = remember { PalletStore(repo).apply { load() } }
     val dmpStore = remember { DmpStore(repo).apply { load() } }
     var tab by remember { mutableIntStateOf(0) }
+    var syncOpen by remember { mutableStateOf(false) }
+    var manualImport by remember { mutableStateOf(false) }
+
+    if (syncOpen) {
+        com.vyverka.ui.sync.SyncScreen(
+            vyverkaStore = vyverkaStore,
+            palletStore = palletStore,
+            onClose = { syncOpen = false },
+            onManualImport = {
+                syncOpen = false
+                manualImport = true
+            },
+        )
+        return
+    }
+
+    if (manualImport) {
+        com.vyverka.ui.imports.ImportScreen(
+            title = "Импорт адресов",
+            forPallets = false,
+            onCancel = { manualImport = false },
+            onImport = { rows ->
+                val parsed = com.vyverka.util.ImportParser.locations(rows)
+                vyverkaStore.replaceAll(parsed.items, parsed.meta)
+                manualImport = false
+            },
+        )
+        return
+    }
 
     when (tab) {
-        0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it })
+        0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it }, onOpenSync = { syncOpen = true })
         1 -> PalletsScreen(store = palletStore, tab = tab, onTab = { tab = it })
         else -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
     }
@@ -146,24 +176,11 @@ fun VyverkaScreen(
     store: VyverkaStore,
     tab: Int,
     onTab: (Int) -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     val context = LocalContext.current
     val items = store.items
-    var importOpen by remember { mutableStateOf(false) }
 
-    if (importOpen) {
-        com.vyverka.ui.imports.ImportScreen(
-            title = "Импорт адресов",
-            forPallets = false,
-            onCancel = { importOpen = false },
-            onImport = { rows ->
-                val parsed = com.vyverka.util.ImportParser.locations(rows)
-                store.replaceAll(parsed.items, parsed.meta)
-                importOpen = false
-            },
-        )
-        return
-    }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
@@ -223,8 +240,8 @@ fun VyverkaScreen(
                         IconButton(onClick = { scanning = true }) {
                             Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
                         }
-                        IconButton(onClick = { importOpen = true }) {
-                            Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт адресов")
+                        IconButton(onClick = onOpenSync) {
+                            Icon(Icons.Outlined.CloudDownload, contentDescription = "Обмен с GitHub")
                         }
                         IconButton(onClick = {
                             val file = exportVyverka(context, items.toList(), store.meta)
