@@ -233,6 +233,10 @@ class Repository(context: Context) {
         db.delete("meta", "kind = ?", arrayOf("pallets"))
     }
 
+    fun clearDmp() {
+        db.delete("dmp", null, null)
+    }
+
     private fun Cursor.toLocation() = LocationItem(
         id = getLong(0),
         code = getString(1),

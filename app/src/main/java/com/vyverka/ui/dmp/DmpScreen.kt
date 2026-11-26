@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
@@ -90,6 +91,7 @@ fun DmpScreen(
     var captureAddress by remember { mutableStateOf<String?>(null) }
     var manualOpen by remember { mutableStateOf(false) }
     var photoItem by remember { mutableStateOf<DmpItem?>(null) }
+    var clearOpen by remember { mutableStateOf(false) }
 
     if (scanning) {
         BarcodeScannerScreen(
@@ -136,6 +138,13 @@ fun DmpScreen(
                     }
                     IconButton(onClick = { scanning = true }) {
                         Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
+                    }
+                    IconButton(onClick = { clearOpen = true }) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = "Очистить ДМП",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
             )
@@ -218,6 +227,15 @@ fun DmpScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                IconButton(onClick = {
+                                    captureAddress = item.code.ifBlank { item.address }
+                                }) {
+                                    Icon(
+                                        Icons.Outlined.PhotoCamera,
+                                        contentDescription = "Переснять",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Icon(
                                     Icons.Outlined.Photo,
                                     contentDescription = "Открыть фото",
@@ -283,6 +301,25 @@ fun DmpScreen(
                 }
             }
         }
+    }
+
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Очистить ДМП?") },
+            text = { Text("Удалятся все записи и фотографии — ${items.size} шт.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val dir = File(context.filesDir, "dmp")
+                    dir.listFiles()?.forEach { it.delete() }
+                    store.clear()
+                    clearOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
+            },
+        )
     }
 
     if (manualOpen) {

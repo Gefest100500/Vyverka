@@ -76,7 +76,14 @@ fun PalletsScreen(
         return
     }
 
-    val visible = items.filter { query.isBlank() || it.number.contains(query.trim(), ignoreCase = true) }
+    val visible = items
+        .filter { query.isBlank() || it.number.contains(query.trim(), ignoreCase = true) }
+        .sortedWith(
+            compareBy(
+                { it.number.trim().toLongOrNull() ?: Long.MAX_VALUE },
+                { it.number },
+            )
+        )
     val done = items.count { it.state != 0 }
 
     Scaffold(
