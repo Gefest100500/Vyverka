@@ -81,6 +81,12 @@ class VyverkaStore(private val repo: Repository) {
     }
 
     val meta: ImportMeta get() = repo.loadMeta("locations")
+
+    /** Полная очистка выверки — перед загрузкой новой выгрузки. */
+    fun clear() {
+        repo.clearLocations()
+        load()
+    }
 }
 
 class DmpStore(private val repo: Repository) {
@@ -130,4 +136,10 @@ class PalletStore(private val repo: Repository) {
     }
 
     val meta: ImportMeta get() = repo.loadMeta("pallets")
+
+    /** Полная очистка паллет. */
+    fun clear() {
+        repo.clearPallets()
+        load()
+    }
 }

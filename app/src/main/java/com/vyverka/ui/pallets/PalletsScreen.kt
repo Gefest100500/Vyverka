@@ -15,9 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -57,6 +60,7 @@ fun PalletsScreen(
     val items = store.items
     var query by remember { mutableStateOf("") }
     var importOpen by remember { mutableStateOf(false) }
+    var clearOpen by remember { mutableStateOf(false) }
 
     if (importOpen) {
         ImportScreen(
@@ -85,6 +89,13 @@ fun PalletsScreen(
                     actions = {
                         IconButton(onClick = { importOpen = true }) {
                             Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт паллет")
+                        }
+                        IconButton(onClick = { clearOpen = true }) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Очистить данные",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         Text(
                             "$done / ${items.size}",
@@ -146,6 +157,23 @@ fun PalletsScreen(
                 }
             }
         }
+    }
+
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Очистить паллеты?") },
+            text = { Text("Удалятся все паллеты и отметки — ${items.size} строк.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.clear()
+                    clearOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
+            },
+        )
     }
 }
 

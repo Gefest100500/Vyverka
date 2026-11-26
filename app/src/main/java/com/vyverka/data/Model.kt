@@ -20,6 +20,16 @@ fun zoneTitle(codeOrTitle: String): String {
     return zone?.title ?: codeOrTitle
 }
 
+/** Короткое обозначение зоны для чипа: из файла может прийти полное название. */
+fun zoneCode(codeOrTitle: String): String {
+    val value = codeOrTitle.trim()
+    if (value.isEmpty()) return ""
+    val zone = ZONES.firstOrNull {
+        it.code.equals(value, ignoreCase = true) || it.title.equals(value, ignoreCase = true)
+    }
+    return zone?.code ?: value
+}
+
 /**
  * Адрес вида `ТЗ•СК•Р01•02•39` (разделители — `•`, `*`, `·`).
  * Ряд, стеллаж и полка — последние сегменты; длина бывает разной.

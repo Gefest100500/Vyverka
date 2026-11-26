@@ -55,8 +55,7 @@ class Repository(context: Context) {
         )
     }
 
-    fun replaceLocations(items: List<LocationItem>) {
-        db.beginTransaction()
+    fun replaceLocations(items: List<LocationItem>) {        db.beginTransaction()
         try {
             db.delete("locations", null, null)
             items.forEach { item ->
@@ -199,6 +198,16 @@ class Repository(context: Context) {
                 ImportMeta()
             }
         }
+    }
+
+    fun clearLocations() {
+        db.delete("locations", null, null)
+        db.delete("meta", "kind = ?", arrayOf("locations"))
+    }
+
+    fun clearPallets() {
+        db.delete("pallets", null, null)
+        db.delete("meta", "kind = ?", arrayOf("pallets"))
     }
 
     private fun Cursor.toLocation() = LocationItem(

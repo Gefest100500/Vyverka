@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -71,6 +72,7 @@ import com.vyverka.data.PalletStore
 import com.vyverka.data.Repository
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.ZONES
+import com.vyverka.data.zoneCode
 import com.vyverka.ui.dmp.DmpScreen
 import com.vyverka.ui.pallets.PalletsScreen
 import com.vyverka.ui.theme.VyverkaTheme
@@ -184,6 +186,7 @@ fun VyverkaScreen(
     var filter by remember { mutableStateOf(Filter.ALL) }
     var zoneTarget by remember { mutableStateOf<LocationItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
+    var clearOpen by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scannedId by remember { mutableStateOf<Long?>(null) }
 
@@ -283,6 +286,13 @@ fun VyverkaScreen(
                             Text("$checkedCount из $total проверено", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         TextButton(onClick = { bulkOpen = true }) { Text("Обнулить по зоне") }
+                        IconButton(onClick = { clearOpen = true }, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Очистить данные",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 AppNavBar(selected = tab, onSelect = onTab)
@@ -377,10 +387,10 @@ fun VyverkaScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "${zone.code} — ${zone.title}",
+                                    zone.title,
                                     modifier = Modifier.weight(1f),
-                                    fontWeight = if (zone.code == item.zone) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (zone.code == item.zone) MaterialTheme.colorScheme.primary
+                                    fontWeight = if (zone.code.equals(zoneCode(item.zone), true)) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (zone.code.equals(zoneCode(item.zone), true)) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurface,
                                     fontSize = 14.sp,
                                 )
@@ -405,7 +415,7 @@ fun VyverkaScreen(
                 Column {
                     Text("ШК ${item.code}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Зона: ${item.zone.ifBlank { "нет зоны" }}   ·   поз: " +
+                        "Зона: ${zoneCode(item.zone).ifBlank { "нет зоны" }}   ·   поз: " +
                             if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity.toString(),
                         fontSize = 13.sp,
                     )
@@ -446,6 +456,29 @@ fun VyverkaScreen(
         )
     }
 
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Очистить выверку?") },
+            text = {
+                Text(
+                    "Удалятся все адреса, отметки, зоны и примечания — ${items.size} строк. " +
+                        "После этого можно загрузить новую выгрузку."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.clear()
+                    filter = Filter.ALL
+                    clearOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
+            },
+        )
+    }
+
     if (bulkOpen) {
         AlertDialog(
             onDismissRequest = { bulkOpen = false },
@@ -465,7 +498,7 @@ fun VyverkaScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("${zone.code} — ${zone.title}", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                Text(zone.title, modifier = Modifier.weight(1f), fontSize = 13.sp)
                                 Text("$count", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(
@@ -565,7 +598,7 @@ private fun LocationRow(
             }
             AssistChip(
                 onClick = onZoneClick,
-                label = { Text(item.zone.ifBlank { "нет зоны" }, fontSize = 12.sp) },
+                label = { Text(zoneCode(item.zone).ifBlank { "нет зоны" }, fontSize = 12.sp) },
             )
             IconButton(onClick = onNoShk, modifier = Modifier.size(40.dp)) {
                 Icon(
