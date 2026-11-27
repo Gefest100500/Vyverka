@@ -399,7 +399,7 @@ fun VyverkaScreen(
                             item = item,
                             highlighted = item.id == highlightedId,
                             onCheck = { value ->
-                                store.update(item.id) { it.copy(checked = value, missing = false) }
+                                store.setChecked(item.id, value)
                                 if (value && item.zone.isBlank()) zoneTarget = item
                             },
                             onZoneClick = { zoneTarget = item },
@@ -508,7 +508,7 @@ fun VyverkaScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(onClick = {
-                            store.update(item.id) { it.copy(checked = true, missing = false) }
+                            store.markChecked(item.id)
                             if (item.zone.isBlank()) {
                                 zoneFromScan = true
                                 zoneTarget = item

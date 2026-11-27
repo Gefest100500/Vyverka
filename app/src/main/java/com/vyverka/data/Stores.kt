@@ -39,6 +39,16 @@ class VyverkaStore(private val repo: Repository) {
         it.copy(zone = zone, checked = true, missing = false)
     }
 
+    /** Отметка «проверено». Если адрес был обнулён — примечание снимаем. */
+    fun setChecked(id: Long, value: Boolean) = update(id) { current ->
+        when {
+            value && current.note == "Обнулить" -> current.copy(checked = true, missing = false, note = "")
+            else -> current.copy(checked = value, missing = false)
+        }
+    }
+
+    fun markChecked(id: Long) = setChecked(id, true)
+
     fun setNote(id: Long, note: String) = update(id) { it.copy(note = note) }
 
     /** Быстрая отметка «нет ШК» — адрес нужно напечатать. */

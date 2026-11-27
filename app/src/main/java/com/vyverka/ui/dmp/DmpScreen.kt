@@ -264,7 +264,7 @@ fun DmpScreen(
                 val bitmap = remember(item.photoPath) {
                     item.photoPath?.let { path ->
                         val file = File(path)
-                        if (file.exists()) decodeSampled(path, 2048) else null
+                        if (file.exists()) loadPhoto(path, 2048) else null
                     }
                 }
                 if (bitmap != null) {
@@ -350,10 +350,11 @@ fun DmpScreen(
 }
 
 @Composable
-private fun Thumbnail(path: String?) {    val bitmap = remember(path) {
+private fun Thumbnail(path: String?) {
+    val bitmap = remember(path) {
         path?.let { p ->
             val file = File(p)
-            if (file.exists()) BitmapFactory.decodeFile(p) else null
+            if (file.exists()) loadPhoto(p, 256) else null
         }
     }
     Box(
@@ -484,4 +485,28 @@ private fun decodeSampled(path: String, maxSize: Int): android.graphics.Bitmap? 
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeFile(path, options)
+}
+
+/** Фото с учётом EXIF-поворота: иначе снимок открывается боком. */
+private fun loadPhoto(path: String, maxSize: Int): android.graphics.Bitmap? {
+    val bitmap = decodeSampled(path, maxSize) ?: return null
+    val orientation = runCatching {
+        android.media.ExifInterface(path).getAttributeInt(
+            android.media.ExifInterface.TAG_ORIENTATION,
+            android.media.ExifInterface.ORIENTATION_NORMAL,
+        )
+    }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+
+    val degrees = when (orientation) {
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (degrees == 0f) return bitmap
+
+    val matrix = android.graphics.Matrix().apply { postRotate(degrees) }
+    return runCatching {
+        android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }.getOrDefault(bitmap)
 }
