@@ -150,6 +150,10 @@ fun BarcodeScannerScreen(
             }
 
             var detections by remember { mutableStateOf<List<Detection>>(emptyList()) }
+            var singleStreak by remember { mutableStateOf(0) }
+            var emptyStreak by remember { mutableStateOf(0) }
+            var lastMultiAt by remember { mutableStateOf(0L) }
+            var lastSingleValue by remember { mutableStateOf("") }
 
             DisposableEffect(controller) {
                 val executor = Executors.newSingleThreadExecutor()
@@ -179,9 +183,41 @@ fun BarcodeScannerScreen(
                                     imageHeight = rawHeight.toInt(),
                                 )
                             }
-                            main.post { detections = found }
+                            main.post {
+                                when {
+                                    found.isEmpty() -> {
+                                        emptyStreak += 1
+                                        singleStreak = 0
+                                        // рамки держим ещё несколько кадров, чтобы не мигали
+                                        if (emptyStreak > 6) detections = emptyList()
+                                    }
+                                    found.size == 1 -> {
+                                        emptyStreak = 0
+                                        val value = found.first().value
+                                        if (value == lastSingleValue) {
+                                            singleStreak += 1
+                                        } else {
+                                            lastSingleValue = value
+                                            singleStreak = 1
+                                        }
+                                        detections = found
+                                    }
+                                    else -> {
+                                        emptyStreak = 0
+                                        singleStreak = 0
+                                        lastMultiAt = System.currentTimeMillis()
+                                        detections = found
+                                    }
+                                }
+                            }
                         }
-                        .addOnFailureListener { main.post { detections = emptyList() } }
+                        .addOnFailureListener {
+                            main.post {
+                                emptyStreak += 1
+                                singleStreak = 0
+                                if (emptyStreak > 6) detections = emptyList()
+                            }
+                        }
                         .addOnCompleteListener { imageProxy.close() }
                 }
                 onDispose {
@@ -191,10 +227,14 @@ fun BarcodeScannerScreen(
                 }
             }
 
-            // Один код в кадре — берём сразу, несколько — ждём выбора по рамке.
+            // Автовыбор только если единственный код держится стабильно
+            // и рядом давно не было других кодов.
             val single = detections.singleOrNull()
-            LaunchedEffect(single?.value) {
-                if (single != null) onCode(single.value)
+            LaunchedEffect(single?.value, singleStreak, lastMultiAt) {
+                val quietFor = System.currentTimeMillis() - lastMultiAt
+                if (single != null && singleStreak >= 8 && quietFor > 1500) {
+                    onCode(single.value)
+                }
             }
 
             val imageWidth = detections.firstOrNull()?.imageWidth ?: 1
@@ -239,7 +279,7 @@ fun BarcodeScannerScreen(
                                 val top = detection.top * imageHeight * scale + offsetY
                                 val right = detection.right * imageWidth * scale + offsetX
                                 val bottom = detection.bottom * imageHeight * scale + offsetY
-                                val pad = 24f
+                                val pad = 48f
                                 tap.x in (left - pad)..(right + pad) && tap.y in (top - pad)..(bottom + pad)
                             }
                             if (hit != null) onCode(hit.value)
