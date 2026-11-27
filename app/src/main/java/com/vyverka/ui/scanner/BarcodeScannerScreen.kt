@@ -150,10 +150,7 @@ fun BarcodeScannerScreen(
             }
 
             var detections by remember { mutableStateOf<List<Detection>>(emptyList()) }
-            var singleStreak by remember { mutableStateOf(0) }
             var emptyStreak by remember { mutableStateOf(0) }
-            var lastMultiAt by remember { mutableStateOf(0L) }
-            var lastSingleValue by remember { mutableStateOf("") }
 
             DisposableEffect(controller) {
                 val executor = Executors.newSingleThreadExecutor()
@@ -184,37 +181,19 @@ fun BarcodeScannerScreen(
                                 )
                             }
                             main.post {
-                                when {
-                                    found.isEmpty() -> {
-                                        emptyStreak += 1
-                                        singleStreak = 0
-                                        // рамки держим ещё несколько кадров, чтобы не мигали
-                                        if (emptyStreak > 6) detections = emptyList()
-                                    }
-                                    found.size == 1 -> {
-                                        emptyStreak = 0
-                                        val value = found.first().value
-                                        if (value == lastSingleValue) {
-                                            singleStreak += 1
-                                        } else {
-                                            lastSingleValue = value
-                                            singleStreak = 1
-                                        }
-                                        detections = found
-                                    }
-                                    else -> {
-                                        emptyStreak = 0
-                                        singleStreak = 0
-                                        lastMultiAt = System.currentTimeMillis()
-                                        detections = found
-                                    }
+                                if (found.isEmpty()) {
+                                    emptyStreak += 1
+                                    // рамки держим ещё несколько кадров, чтобы не мигали
+                                    if (emptyStreak > 6) detections = emptyList()
+                                } else {
+                                    emptyStreak = 0
+                                    detections = found
                                 }
                             }
                         }
                         .addOnFailureListener {
                             main.post {
                                 emptyStreak += 1
-                                singleStreak = 0
                                 if (emptyStreak > 6) detections = emptyList()
                             }
                         }
@@ -227,41 +206,39 @@ fun BarcodeScannerScreen(
                 }
             }
 
-            // Автовыбор только если единственный код держится стабильно
-            // и рядом давно не было других кодов.
-            val single = detections.singleOrNull()
-            LaunchedEffect(single?.value, singleStreak, lastMultiAt) {
-                val quietFor = System.currentTimeMillis() - lastMultiAt
-                if (single != null && singleStreak >= 8 && quietFor > 1500) {
-                    onCode(single.value)
+            // Из всех найденных кодов берём тот, что ближе к центру экрана.
+            val candidate = remember(detections) {
+                detections.minByOrNull { detection ->
+                    val cx = (detection.left + detection.right) / 2f
+                    val cy = (detection.top + detection.bottom) / 2f
+                    (cx - 0.5f) * (cx - 0.5f) + (cy - 0.5f) * (cy - 0.5f)
                 }
             }
 
-            val imageWidth = detections.firstOrNull()?.imageWidth ?: 1
-            val imageHeight = detections.firstOrNull()?.imageHeight ?: 1
+            val imageWidth = candidate?.imageWidth ?: 1
+            val imageHeight = candidate?.imageHeight ?: 1
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val scale = maxOf(size.width / imageWidth, size.height / imageHeight)
-                val offsetX = (size.width - imageWidth * scale) / 2f
-                val offsetY = (size.height - imageHeight * scale) / 2f
-
-                detections.forEach { detection ->
-                    val left = detection.left * imageWidth * scale + offsetX
-                    val top = detection.top * imageHeight * scale + offsetY
-                    val right = detection.right * imageWidth * scale + offsetX
-                    val bottom = detection.bottom * imageHeight * scale + offsetY
-                    drawRoundRect(
-                        color = Color(0xFF38BDF8),
-                        topLeft = Offset(left, top),
-                        size = Size(right - left, bottom - top),
-                        cornerRadius = CornerRadius(12f, 12f),
-                        style = Stroke(width = 6f),
-                    )
+                if (candidate != null) {
+                    val scale = maxOf(size.width / imageWidth, size.height / imageHeight)
+                    val offsetX = (size.width - imageWidth * scale) / 2f
+                    val offsetY = (size.height - imageHeight * scale) / 2f
+                    val left = candidate.left * imageWidth * scale + offsetX
+                    val top = candidate.top * imageHeight * scale + offsetY
+                    val right = candidate.right * imageWidth * scale + offsetX
+                    val bottom = candidate.bottom * imageHeight * scale + offsetY
                     drawRoundRect(
                         color = Color(0xFF38BDF8).copy(alpha = 0.14f),
                         topLeft = Offset(left, top),
                         size = Size(right - left, bottom - top),
-                        cornerRadius = CornerRadius(12f, 12f),
+                        cornerRadius = CornerRadius(14f, 14f),
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF38BDF8),
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
+                        cornerRadius = CornerRadius(14f, 14f),
+                        style = Stroke(width = 8f),
                     )
                 }
             }
@@ -269,20 +246,9 @@ fun BarcodeScannerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(detections, imageWidth, imageHeight) {
-                        detectTapGestures { tap ->
-                            val scale = maxOf(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
-                            val offsetX = (size.width - imageWidth * scale) / 2f
-                            val offsetY = (size.height - imageHeight * scale) / 2f
-                            val hit = detections.firstOrNull { detection ->
-                                val left = detection.left * imageWidth * scale + offsetX
-                                val top = detection.top * imageHeight * scale + offsetY
-                                val right = detection.right * imageWidth * scale + offsetX
-                                val bottom = detection.bottom * imageHeight * scale + offsetY
-                                val pad = 48f
-                                tap.x in (left - pad)..(right + pad) && tap.y in (top - pad)..(bottom + pad)
-                            }
-                            if (hit != null) onCode(hit.value)
+                    .pointerInput(candidate?.value) {
+                        detectTapGestures {
+                            candidate?.let { onCode(it.value) }
                         }
                     },
             )
@@ -291,7 +257,7 @@ fun BarcodeScannerScreen(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(300.dp)
-                    .border(3.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
+                    .border(2.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(20.dp)),
             )
 
             Column(
@@ -304,13 +270,10 @@ fun BarcodeScannerScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    if (detections.size > 1) {
-                        "Видно ${detections.size} кода — нажми на нужный"
-                    } else {
-                        "Наведите камеру на штрихкод адреса"
-                    },
+                    candidate?.let { "Код: ${it.value} — нажми, чтобы выбрать" }
+                        ?: "Наведите камеру на штрихкод адреса",
                     color = Color.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                 )
             }
         }

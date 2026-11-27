@@ -102,6 +102,7 @@ private enum class Filter(val title: String) {
     PENDING("Не проверено"),
     CHANGED("Зона изменена"),
     MISSING("Нет адреса"),
+    ZEROED("Обнулено"),
     JUNK("Мусор"),
 }
 
@@ -240,6 +241,7 @@ fun VyverkaScreen(
             Filter.PENDING -> work.filter { !store.isDone(it) }
             Filter.CHANGED -> work.filter { it.zone.isNotBlank() && it.zone != it.originalZone }
             Filter.MISSING -> work.filter { it.missing }
+            Filter.ZEROED -> work.filter { it.note == "Обнулить" }
             Filter.JUNK -> list.filterNot { AddressParts.of(it.address).isWork }
         }
     }
