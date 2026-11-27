@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -34,12 +34,15 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystorePath = rootProject.file(secret("keystore.file"))
-            if (keystorePath.exists()) {
-                storeFile = keystorePath
-                storePassword = secret("keystore.password")
-                keyAlias = secret("keystore.alias")
-                keyPassword = secret("keystore.password")
+            val keystorePath = secret("keystore.file")
+            if (keystorePath.isNotBlank()) {
+                val keystoreFile = rootProject.file(keystorePath)
+                if (keystoreFile.exists()) {
+                    storeFile = keystoreFile
+                    storePassword = secret("keystore.password")
+                    keyAlias = secret("keystore.alias")
+                    keyPassword = secret("keystore.password")
+                }
             }
         }
     }
