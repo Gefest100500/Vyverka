@@ -10,8 +10,10 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -142,8 +149,7 @@ fun BarcodeScannerScreen(
                 )
             }
 
-            var lastCode by remember { mutableStateOf("") }
-            var lastAt by remember { mutableStateOf(0L) }
+            var detections by remember { mutableStateOf<List<Detection>>(emptyList()) }
 
             DisposableEffect(controller) {
                 val executor = Executors.newSingleThreadExecutor()
@@ -154,19 +160,28 @@ fun BarcodeScannerScreen(
                         imageProxy.close()
                         return@setImageAnalysisAnalyzer
                     }
-                    val input = InputImage.fromMediaImage(media, imageProxy.imageInfo.rotationDegrees)
-                    scanner.process(input)
+                    val rotation = imageProxy.imageInfo.rotationDegrees
+                    val image = InputImage.fromMediaImage(media, rotation)
+                    scanner.process(image)
                         .addOnSuccessListener { codes ->
-                            val value = codes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
-                            if (value != null) {
-                                val now = System.currentTimeMillis()
-                                if (value != lastCode || now - lastAt > 2000) {
-                                    lastCode = value
-                                    lastAt = now
-                                    main.post { onCode(value) }
-                                }
+                            val rawWidth = image.width.coerceAtLeast(1).toFloat()
+                            val rawHeight = image.height.coerceAtLeast(1).toFloat()
+                            val found = codes.mapNotNull { barcode ->
+                                val value = barcode.rawValue?.trim()
+                                val box = barcode.boundingBox
+                                if (value.isNullOrEmpty() || box == null) null else Detection(
+                                    value = value,
+                                    left = box.left / rawWidth,
+                                    top = box.top / rawHeight,
+                                    right = box.right / rawWidth,
+                                    bottom = box.bottom / rawHeight,
+                                    imageWidth = rawWidth.toInt(),
+                                    imageHeight = rawHeight.toInt(),
+                                )
                             }
+                            main.post { detections = found }
                         }
+                        .addOnFailureListener { main.post { detections = emptyList() } }
                         .addOnCompleteListener { imageProxy.close() }
                 }
                 onDispose {
@@ -176,11 +191,67 @@ fun BarcodeScannerScreen(
                 }
             }
 
+            // Один код в кадре — берём сразу, несколько — ждём выбора по рамке.
+            val single = detections.singleOrNull()
+            LaunchedEffect(single?.value) {
+                if (single != null) onCode(single.value)
+            }
+
+            val imageWidth = detections.firstOrNull()?.imageWidth ?: 1
+            val imageHeight = detections.firstOrNull()?.imageHeight ?: 1
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val scale = maxOf(size.width / imageWidth, size.height / imageHeight)
+                val offsetX = (size.width - imageWidth * scale) / 2f
+                val offsetY = (size.height - imageHeight * scale) / 2f
+
+                detections.forEach { detection ->
+                    val left = detection.left * imageWidth * scale + offsetX
+                    val top = detection.top * imageHeight * scale + offsetY
+                    val right = detection.right * imageWidth * scale + offsetX
+                    val bottom = detection.bottom * imageHeight * scale + offsetY
+                    drawRoundRect(
+                        color = Color(0xFF38BDF8),
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
+                        cornerRadius = CornerRadius(12f, 12f),
+                        style = Stroke(width = 6f),
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.14f),
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
+                        cornerRadius = CornerRadius(12f, 12f),
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(detections, imageWidth, imageHeight) {
+                        detectTapGestures { tap ->
+                            val scale = maxOf(size.width / imageWidth.toFloat(), size.height / imageHeight.toFloat())
+                            val offsetX = (size.width - imageWidth * scale) / 2f
+                            val offsetY = (size.height - imageHeight * scale) / 2f
+                            val hit = detections.firstOrNull { detection ->
+                                val left = detection.left * imageWidth * scale + offsetX
+                                val top = detection.top * imageHeight * scale + offsetY
+                                val right = detection.right * imageWidth * scale + offsetX
+                                val bottom = detection.bottom * imageHeight * scale + offsetY
+                                val pad = 24f
+                                tap.x in (left - pad)..(right + pad) && tap.y in (top - pad)..(bottom + pad)
+                            }
+                            if (hit != null) onCode(hit.value)
+                        }
+                    },
+            )
+
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(300.dp)
-                    .border(3.dp, Color(0xFF38BDF8), RoundedCornerShape(20.dp)),
+                    .border(3.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
             )
 
             Column(
@@ -192,8 +263,26 @@ fun BarcodeScannerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("Наведите камеру на штрихкод адреса", color = Color.White, fontSize = 14.sp)
+                Text(
+                    if (detections.size > 1) {
+                        "Видно ${detections.size} кода — нажми на нужный"
+                    } else {
+                        "Наведите камеру на штрихкод адреса"
+                    },
+                    color = Color.White,
+                    fontSize = 14.sp,
+                )
             }
         }
     }
 }
+
+data class Detection(
+    val value: String,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val imageWidth: Int,
+    val imageHeight: Int,
+)

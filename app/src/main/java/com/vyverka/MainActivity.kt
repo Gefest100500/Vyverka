@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Checklist
@@ -51,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -190,6 +192,17 @@ fun VyverkaScreen(
     var scanning by remember { mutableStateOf(false) }
     var scannedId by remember { mutableStateOf<Long?>(null) }
     var notFoundScan by remember { mutableStateOf<String?>(null) }
+    var pendingScrollId by remember { mutableStateOf<Long?>(null) }
+    var highlightedId by remember { mutableStateOf<Long?>(null) }
+    var zoneFromScan by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(highlightedId) {
+        if (highlightedId != null) {
+            kotlinx.coroutines.delay(2500)
+            highlightedId = null
+        }
+    }
 
     if (scanning) {
         com.vyverka.ui.scanner.BarcodeScannerScreen(
@@ -229,6 +242,29 @@ fun VyverkaScreen(
             Filter.MISSING -> work.filter { it.missing }
             Filter.JUNK -> list.filterNot { AddressParts.of(it.address).isWork }
         }
+    }
+
+    LaunchedEffect(pendingScrollId, filter, visible) {
+        val target = pendingScrollId ?: return@LaunchedEffect
+        if (filter != Filter.ALL) {
+            filter = Filter.ALL
+            return@LaunchedEffect
+        }
+        var index = 0
+        var found = -1
+        outer@ for ((_, rackItems) in visible.groupBy { AddressParts.of(it.address).rackKey }) {
+            val position = rackItems.indexOfFirst { it.id == target }
+            if (position >= 0) {
+                found = index + 1 + position
+                break@outer
+            }
+            index += 1 + rackItems.size
+        }
+        if (found >= 0) {
+            listState.animateScrollToItem(found)
+            highlightedId = target
+        }
+        pendingScrollId = null
     }
 
     Scaffold(
@@ -318,6 +354,7 @@ fun VyverkaScreen(
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -358,6 +395,7 @@ fun VyverkaScreen(
                     items(rackItems, key = { it.id }) { item ->
                         LocationRow(
                             item = item,
+                            highlighted = item.id == highlightedId,
                             onCheck = { value ->
                                 store.update(item.id) { it.copy(checked = value, missing = false) }
                                 if (value && item.zone.isBlank()) zoneTarget = item
@@ -405,6 +443,10 @@ fun VyverkaScreen(
                                 TextButton(onClick = {
                                     store.setZone(item.id, zone.code)
                                     zoneTarget = null
+                                    if (zoneFromScan) {
+                                        zoneFromScan = false
+                                        pendingScrollId = item.id
+                                    }
                                 }) { Text("Выбрать") }
                             }
                         }
@@ -466,13 +508,25 @@ fun VyverkaScreen(
                         Button(onClick = {
                             store.update(item.id) { it.copy(checked = true, missing = false) }
                             if (item.zone.isBlank()) {
+                                zoneFromScan = true
                                 zoneTarget = item
                                 scannedId = null
+                            } else {
+                                scannedId = null
+                                pendingScrollId = item.id
                             }
                         }) { Text("Верно") }
-                        OutlinedButton(onClick = { store.toggleNoShk(item.id) }) { Text("Нет ШК") }
+                        OutlinedButton(onClick = {
+                            store.toggleNoShk(item.id)
+                            scannedId = null
+                            pendingScrollId = item.id
+                        }) { Text("Нет ШК") }
                         IconButton(
-                            onClick = { store.toggleMissing(item.id) },
+                            onClick = {
+                                store.toggleMissing(item.id)
+                                scannedId = null
+                                pendingScrollId = item.id
+                            },
                             modifier = Modifier.size(44.dp),
                         ) {
                             Icon(
@@ -485,9 +539,14 @@ fun VyverkaScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     TextButton(onClick = {
+                        zoneFromScan = true
                         zoneTarget = item
                         scannedId = null
                     }) { Text("Сменить зону") }
+                    TextButton(onClick = {
+                        scannedId = null
+                        pendingScrollId = item.id
+                    }) { Text("Показать в списке") }
                 }
             },
             confirmButton = {
@@ -585,6 +644,7 @@ private fun RackHeader(rack: String, items: List<LocationItem>, onMarkAll: () ->
 @Composable
 private fun LocationRow(
     item: LocationItem,
+    highlighted: Boolean,
     onCheck: (Boolean) -> Unit,
     onZoneClick: () -> Unit,
     onMissing: () -> Unit,
@@ -592,6 +652,7 @@ private fun LocationRow(
 ) {
     val background = when {
         item.missing -> MaterialTheme.colorScheme.errorContainer
+        highlighted -> MaterialTheme.colorScheme.secondaryContainer
         item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.tertiaryContainer
         else -> MaterialTheme.colorScheme.surface
     }
