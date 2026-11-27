@@ -26,3 +26,5 @@ secrets.properties
 
 # ключи подписи
 keystore/
+
+profile-readme.md
