@@ -243,6 +243,79 @@ class Repository(context: Context) {
         db.delete("dmp", null, null)
     }
 
+
+    // ── товар в пути ─────────────────────────────────────────────────────────
+
+    fun loadWaybills(): List<WaybillItem> {
+        val result = mutableListOf<WaybillItem>()
+        db.rawQuery(
+            "SELECT id, operation, cart, quantity, amount, comment, row_index, raw FROM waybills ORDER BY row_index, id",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                result += WaybillItem(
+                    id = c.getLong(0),
+                    operation = c.getString(1),
+                    cart = c.getString(2),
+                    quantity = c.getDouble(3),
+                    amount = c.getDouble(4),
+                    comment = c.getString(5),
+                    rowIndex = c.getInt(6),
+                    raw = decode(c.getString(7)),
+                )
+            }
+        }
+        return result
+    }
+
+    fun saveWaybill(item: WaybillItem) {
+        db.update(
+            "waybills",
+            ContentValues().apply {
+                put("operation", item.operation)
+                put("cart", item.cart)
+                put("quantity", item.quantity)
+                put("amount", item.amount)
+                put("comment", item.comment)
+                put("row_index", item.rowIndex)
+                put("raw", encode(item.raw))
+            },
+            "id = ?",
+            arrayOf(item.id.toString()),
+        )
+    }
+
+    fun replaceWaybills(items: List<WaybillItem>) {
+        db.beginTransaction()
+        try {
+            db.delete("waybills", null, null)
+            items.forEach { item ->
+                db.insertWithOnConflict(
+                    "waybills",
+                    null,
+                    ContentValues().apply {
+                        put("operation", item.operation)
+                        put("cart", item.cart)
+                        put("quantity", item.quantity)
+                        put("amount", item.amount)
+                        put("comment", item.comment)
+                        put("row_index", item.rowIndex)
+                        put("raw", encode(item.raw))
+                    },
+                    android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun clearWaybills() {
+        db.delete("waybills", null, null)
+        db.delete("meta", "kind = ?", arrayOf("waybills"))
+    }
+
     private fun Cursor.toLocation() = LocationItem(
         id = getLong(0),
         code = getString(1),

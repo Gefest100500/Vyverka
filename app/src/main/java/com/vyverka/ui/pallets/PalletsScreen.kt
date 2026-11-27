@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.vyverka.AppNavBar
 import com.vyverka.data.PalletItem
 import com.vyverka.data.PalletStore
+import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
 import com.vyverka.util.ImportParser
 
@@ -65,7 +66,7 @@ fun PalletsScreen(
     if (importOpen) {
         ImportScreen(
             title = "Импорт паллет",
-            forPallets = true,
+            kind = ImportKind.PALLETS,
             onCancel = { importOpen = false },
             onImport = { rows ->
                 val parsed = ImportParser.pallets(rows)

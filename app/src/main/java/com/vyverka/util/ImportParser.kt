@@ -3,10 +3,16 @@ package com.vyverka.util
 import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletItem
+import com.vyverka.data.WaybillItem
 
 class LocationsImport(
     val meta: ImportMeta,
     val items: List<LocationItem>,
+)
+
+class WaybillsImport(
+    val meta: ImportMeta,
+    val items: List<WaybillItem>,
 )
 
 class PalletsImport(
@@ -92,10 +98,16 @@ object ImportParser {
         )
     }
 
-    fun describe(rows: List<List<String>>, forPallets: Boolean): String {
+    fun describe(rows: List<List<String>>, forPallets: Boolean, forWaybills: Boolean = false): String {
         if (rows.isEmpty()) return "Файл пустой"
         val headerIndex = rows.indexOfFirst { row ->
-            row.any { cell -> if (forPallets) isPalletHeader(cell) else isAddressHeader(cell) }
+            row.any { cell ->
+                when {
+                    forWaybills -> isWaybillHeader(cell)
+                    forPallets -> isPalletHeader(cell)
+                    else -> isAddressHeader(cell)
+                }
+            }
         }
         val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
         return if (header.isEmpty()) {
@@ -123,6 +135,48 @@ object ImportParser {
         return if (index >= 0) index else null
     }
 
+    private val operationKeys = listOf("№ операции", "номер операции")
+    private val cartKeys = listOf("номер тележки")
+    private val waybillCommentKeys = listOf("станд комментарий", "стандартный комментарий", "комментарий")
+
+    fun waybills(rows: List<List<String>>): WaybillsImport {
+        if (rows.isEmpty()) return WaybillsImport(ImportMeta(), emptyList())
+        val headerIndex = rows.indexOfFirst { row -> row.any { isWaybillHeader(it) } }
+        val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
+        val start = if (headerIndex >= 0) headerIndex + 1 else 0
+
+        val operationCol = findColumn(header, operationKeys) ?: 4
+        val cartCol = findColumn(header, cartKeys) ?: 6
+        val qtyCol = findColumn(header, listOf("кол-во товаров", "количество товаров")) ?: 9
+        val amountCol = findColumn(header, listOf("сумма операции")) ?: 10
+        val commentCol = findColumn(header, waybillCommentKeys) ?: 7
+
+        val result = LinkedHashMap<String, WaybillItem>()
+        for (index in start until rows.size) {
+            val row = rows[index]
+            val operation = row.getOrNull(operationCol)?.trim().orEmpty()
+            if (operation.isEmpty()) continue
+            result[operation.uppercase()] = WaybillItem(
+                id = 0L,
+                operation = operation,
+                cart = row.getOrNull(cartCol)?.trim().orEmpty(),
+                quantity = parseQuantity(row.getOrNull(qtyCol)),
+                amount = parseQuantity(row.getOrNull(amountCol)),
+                comment = row.getOrNull(commentCol)?.trim().orEmpty(),
+                rowIndex = index,
+                raw = row,
+            )
+        }
+        return WaybillsImport(
+            ImportMeta(header = header, zoneCol = -1, noteCol = commentCol),
+            result.values.toList(),
+        )
+    }
+
+    private fun isWaybillHeader(cell: String): Boolean {
+        val value = cell.lowercase()
+        return operationKeys.any { value.contains(it) } || cartKeys.any { value.contains(it) }
+    }
     private fun parseQuantity(raw: String?): Double {
         val value = raw?.trim()?.replace(',', '.') ?: return 0.0
         return value.toDoubleOrNull()

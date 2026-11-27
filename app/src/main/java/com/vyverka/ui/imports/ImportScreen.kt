@@ -46,11 +46,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class ImportKind { LOCATIONS, PALLETS, WAYBILLS }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportScreen(
     title: String,
-    forPallets: Boolean,
+    kind: ImportKind,
     onCancel: () -> Unit,
     onImport: (List<List<String>>) -> Unit,
 ) {
@@ -89,10 +91,13 @@ fun ImportScreen(
         }
     }
 
-    val parsedCount = remember(rows, forPallets) {
-        if (rows.isEmpty()) 0
-        else if (forPallets) ImportParser.pallets(rows).items.size
-        else ImportParser.locations(rows).items.size
+    val parsedCount = remember(rows, kind) {
+        when {
+            rows.isEmpty() -> 0
+            kind == ImportKind.WAYBILLS -> ImportParser.waybills(rows).items.size
+            kind == ImportKind.PALLETS -> ImportParser.pallets(rows).items.size
+            else -> ImportParser.locations(rows).items.size
+        }
     }
 
     Scaffold(
@@ -135,10 +140,10 @@ fun ImportScreen(
             }
             item {
                 Text(
-                    if (forPallets) {
-                        "Ожидаю номер паллеты и количество товара. Заголовки ищутся автоматически."
-                    } else {
-                        "Ожидаю адрес, аналитическую зону и количество. Заголовки ищутся автоматически."
+                    when (kind) {
+                        ImportKind.WAYBILLS -> "Ожидаю номер операции, тележку и количество. Заголовки ищутся автоматически."
+                        ImportKind.PALLETS -> "Ожидаю номер паллеты и количество товара. Заголовки ищутся автоматически."
+                        ImportKind.LOCATIONS -> "Ожидаю адрес, аналитическую зону и количество. Заголовки ищутся автоматически."
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -164,7 +169,7 @@ fun ImportScreen(
             if (rows.isNotEmpty()) {
                 item {
                     Text(
-                        ImportParser.describe(rows, forPallets),
+                        ImportParser.describe(rows, kind == ImportKind.PALLETS, kind == ImportKind.WAYBILLS),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

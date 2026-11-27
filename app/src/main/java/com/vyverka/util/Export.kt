@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletItem
+import com.vyverka.data.WaybillItem
 import com.vyverka.data.zoneTitle
 import java.io.File
 import java.time.LocalDate
@@ -86,6 +87,35 @@ fun exportPallets(context: Context, items: List<PalletItem>, meta: ImportMeta): 
     return file
 }
 
+private val waybillHeader = listOf(
+    "№", "Ст", "Ст", "Статус", "№ операции", "Дата операции", "Номер тележки",
+    "Станд комментарий", "Возраст, дн", "Кол-во товаров", "Сумма операции", "Тип",
+    "Контрагент", "МХ операции", "Приемка по ТСД", "ВПА", "Дней на МХ", "Дата расслед",
+    "Расследовал сотрудник", "Комментарий", "Тип ошибки", "ФИО виновного", "Дата док-та",
+    "Дата поступл. на МХ", "Пользователь",
+)
+
+/** Выгрузка «Товар в пути»: те же колонки, заполнен «Станд комментарий». */
+fun exportWaybills(context: Context, items: List<WaybillItem>, meta: ImportMeta): File {
+    val header = if (meta.header.isNotEmpty()) meta.header else waybillHeader
+    val rows = mutableListOf<List<Xlsx.Cell>>()
+    rows += header.map { Xlsx.Cell(it) }
+
+    items.sortedWith(compareBy({ it.rowIndex }, { it.operation })).forEach { item ->
+        val style = if (item.comment.isNotBlank()) 2 else 0
+        val cells = MutableList(maxOf(header.size, item.raw.size)) { index ->
+            item.raw.getOrNull(index) ?: ""
+        }
+        if (meta.noteCol in cells.indices) {
+            cells[meta.noteCol] = item.comment
+        }
+        rows += cells.map { cellValue(it).copy(style = style) }
+    }
+
+    val file = File(context.cacheDir, "exports/waybills-${LocalDate.now()}.xlsx")
+    Xlsx.write(file, listOf(Xlsx.Sheet("Товар в пути", rows)))
+    return file
+}
 fun shareFile(context: Context, file: File, mime: String, title: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {

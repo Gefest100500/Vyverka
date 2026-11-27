@@ -169,3 +169,49 @@ class PalletStore(private val repo: Repository) {
         load()
     }
 }
+
+class WaybillStore(private val repo: Repository) {
+
+    val items: SnapshotStateList<WaybillItem> = mutableStateListOf()
+
+    fun load() {
+        items.clear()
+        items.addAll(repo.loadWaybills())
+    }
+
+    fun setComment(id: Long, comment: String) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = items[index].copy(comment = comment)
+        items[index] = updated
+        repo.saveWaybill(updated)
+    }
+
+    /** Проставить комментарий всем, у кого он ещё не выбран. */
+    fun bulkComment(comment: String): Int {
+        var count = 0
+        for (index in items.indices) {
+            val current = items[index]
+            if (current.comment.isBlank()) {
+                val updated = current.copy(comment = comment)
+                items[index] = updated
+                repo.saveWaybill(updated)
+                count++
+            }
+        }
+        return count
+    }
+
+    fun replaceAll(newItems: List<WaybillItem>, meta: ImportMeta) {
+        repo.replaceWaybills(newItems)
+        repo.saveMeta("waybills", meta)
+        load()
+    }
+
+    val meta: ImportMeta get() = repo.loadMeta("waybills")
+
+    fun clear() {
+        repo.clearWaybills()
+        load()
+    }
+}

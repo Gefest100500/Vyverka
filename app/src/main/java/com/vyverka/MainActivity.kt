@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -73,6 +74,7 @@ import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletStore
 import com.vyverka.data.Repository
 import com.vyverka.data.VyverkaStore
+import com.vyverka.data.WaybillStore
 import com.vyverka.data.ZONES
 import com.vyverka.data.zoneCode
 import com.vyverka.ui.dmp.DmpScreen
@@ -112,6 +114,7 @@ fun VyverkaApp() {
     val repo = remember { Repository(context) }
     val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
     val palletStore = remember { PalletStore(repo).apply { load() } }
+    val waybillStore = remember { WaybillStore(repo).apply { load() } }
     val dmpStore = remember { DmpStore(repo).apply { load() } }
     var tab by remember { mutableIntStateOf(0) }
     var syncOpen by remember { mutableStateOf(false) }
@@ -121,6 +124,7 @@ fun VyverkaApp() {
         com.vyverka.ui.sync.SyncScreen(
             vyverkaStore = vyverkaStore,
             palletStore = palletStore,
+            waybillStore = waybillStore,
             onClose = { syncOpen = false },
             onManualImport = {
                 syncOpen = false
@@ -133,7 +137,7 @@ fun VyverkaApp() {
     if (manualImport) {
         com.vyverka.ui.imports.ImportScreen(
             title = "Импорт адресов",
-            forPallets = false,
+            kind = com.vyverka.ui.imports.ImportKind.LOCATIONS,
             onCancel = { manualImport = false },
             onImport = { rows ->
                 val parsed = com.vyverka.util.ImportParser.locations(rows)
@@ -147,6 +151,7 @@ fun VyverkaApp() {
     when (tab) {
         0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it }, onOpenSync = { syncOpen = true })
         1 -> PalletsScreen(store = palletStore, tab = tab, onTab = { tab = it })
+        2 -> com.vyverka.ui.waybills.WaybillsScreen(store = waybillStore, tab = tab, onTab = { tab = it })
         else -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
     }
 }
@@ -169,6 +174,12 @@ fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
         NavigationBarItem(
             selected = selected == 2,
             onClick = { onSelect(2) },
+            icon = { Icon(Icons.Outlined.LocalShipping, contentDescription = null) },
+            label = { Text("В пути") },
+        )
+        NavigationBarItem(
+            selected = selected == 3,
+            onClick = { onSelect(3) },
             icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
             label = { Text("ДМП") },
         )

@@ -95,3 +95,34 @@ fun naturalAddressCompare(a: String, b: String): Int {
     }
     return pa.size.compareTo(pb.size)
 }
+
+const val COMMENT_WAITING = "Товар в пути, ожидание прихода"
+const val COMMENT_PRESENT = "Товар есть, не изменено МХ у операции"
+
+val WAYBILL_COMMENTS = listOf(COMMENT_WAITING, COMMENT_PRESENT)
+
+/** Строка вкладки «Товар в пути» — операция приёмки. */
+data class WaybillItem(
+    val id: Long,
+    val operation: String,
+    val cart: String,
+    val quantity: Double,
+    val amount: Double,
+    val comment: String = "",
+    val rowIndex: Int = 0,
+    val raw: List<String> = emptyList(),
+)
+
+/** Сравнение по последним 4 цифрам: «7706» найдёт тележку 13217706. */
+fun matchesTail(value: String, query: String, digits: Int = 4): Boolean {
+    val needle = query.trim()
+    if (needle.isEmpty()) return true
+    val source = value.trim()
+    if (source.isEmpty()) return false
+    if (needle.all { it.isDigit() }) {
+        val digitsOnly = source.filter { it.isDigit() }
+        return digitsOnly.length >= needle.length &&
+            digitsOnly.takeLast(if (needle.length >= digits) needle.length else digits).endsWith(needle)
+    }
+    return source.endsWith(needle, ignoreCase = true) || source.contains(needle, ignoreCase = true)
+}

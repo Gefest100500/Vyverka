@@ -44,10 +44,12 @@ import com.vyverka.data.GitHubClient
 import com.vyverka.data.PalletStore
 import com.vyverka.data.SyncSettings
 import com.vyverka.data.VyverkaStore
+import com.vyverka.data.WaybillStore
 import com.vyverka.util.ImportParser
 import com.vyverka.util.TableReader
 import com.vyverka.util.exportPallets
 import com.vyverka.util.exportVyverka
+import com.vyverka.util.exportWaybills
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +61,7 @@ import java.time.LocalDate
 fun SyncScreen(
     vyverkaStore: VyverkaStore,
     palletStore: PalletStore,
+    waybillStore: WaybillStore,
     onClose: () -> Unit,
     onManualImport: () -> Unit,
 ) {
@@ -101,6 +104,7 @@ fun SyncScreen(
 
                 var locations = 0
                 var pallets = 0
+                var waybills = 0
                 for (file in targets) {
                     status = "Скачиваю ${file.name}…"
                     val bytes = withContext(Dispatchers.IO) {
@@ -109,21 +113,31 @@ fun SyncScreen(
                     val rows = withContext(Dispatchers.IO) {
                         TableReader.read(file.name, ByteArrayInputStream(bytes))
                     }
-                    if (isPalletFile(rows)) {
-                        val parsed = ImportParser.pallets(rows)
-                        withContext(Dispatchers.Main) {
-                            palletStore.replaceAll(parsed.items, parsed.meta)
+                    when {
+                        isWaybillFile(rows) -> {
+                            val parsed = ImportParser.waybills(rows)
+                            withContext(Dispatchers.Main) {
+                                waybillStore.replaceAll(parsed.items, parsed.meta)
+                            }
+                            waybills += parsed.items.size
                         }
-                        pallets += parsed.items.size
-                    } else {
-                        val parsed = ImportParser.locations(rows)
-                        withContext(Dispatchers.Main) {
-                            vyverkaStore.replaceAll(parsed.items, parsed.meta)
+                        isPalletFile(rows) -> {
+                            val parsed = ImportParser.pallets(rows)
+                            withContext(Dispatchers.Main) {
+                                palletStore.replaceAll(parsed.items, parsed.meta)
+                            }
+                            pallets += parsed.items.size
                         }
-                        locations += parsed.items.size
+                        else -> {
+                            val parsed = ImportParser.locations(rows)
+                            withContext(Dispatchers.Main) {
+                                vyverkaStore.replaceAll(parsed.items, parsed.meta)
+                            }
+                            locations += parsed.items.size
+                        }
                     }
                 }
-                status = "Готово: адреса $locations, паллеты $pallets"
+                status = "Готово: адреса $locations, паллеты $pallets, в пути $waybills"
             }.onFailure {
                 status = "Ошибка: ${it.message}"
             }
@@ -140,9 +154,11 @@ fun SyncScreen(
         runCatching {
             val locations = exportVyverka(context, vyverkaStore.items.toList(), vyverkaStore.meta)
             val pallets = exportPallets(context, palletStore.items.toList(), palletStore.meta)
+            val waybills = exportWaybills(context, waybillStore.items.toList(), waybillStore.meta)
             val uris = arrayListOf(
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", locations),
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pallets),
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", waybills),
             )
             val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -252,4 +268,10 @@ fun SyncScreen(
 private fun isPalletFile(rows: List<List<String>>): Boolean {
     val header = rows.firstOrNull { it.any { cell -> cell.isNotBlank() } } ?: return false
     return header.any { it.contains("паллет", ignoreCase = true) }
+}
+
+private fun isWaybillFile(rows: List<List<String>>): Boolean {
+    val header = rows.firstOrNull { it.any { cell -> cell.isNotBlank() } } ?: return false
+    return header.any { it.contains("№ операции", ignoreCase = true) } ||
+        header.any { it.contains("номер тележки", ignoreCase = true) }
 }

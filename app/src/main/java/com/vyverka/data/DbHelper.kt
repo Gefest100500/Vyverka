@@ -56,6 +56,22 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
 
         db.execSQL(
             """
+            CREATE TABLE waybills (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                operation TEXT NOT NULL,
+                cart TEXT NOT NULL DEFAULT '',
+                quantity REAL NOT NULL DEFAULT 0,
+                amount REAL NOT NULL DEFAULT 0,
+                comment TEXT NOT NULL DEFAULT '',
+                row_index INTEGER NOT NULL DEFAULT 0,
+                raw TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX idx_waybills_operation ON waybills(operation)")
+
+        db.execSQL(
+            """
             CREATE TABLE meta (
                 kind TEXT PRIMARY KEY,
                 header TEXT NOT NULL DEFAULT '',
@@ -102,10 +118,27 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             db.execSQL("UPDATE dmp SET code = address WHERE code = ''")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_dmp_code ON dmp(code)")
         }
+        if (oldVersion < 5) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS waybills (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    operation TEXT NOT NULL,
+                    cart TEXT NOT NULL DEFAULT '',
+                    quantity REAL NOT NULL DEFAULT 0,
+                    amount REAL NOT NULL DEFAULT 0,
+                    comment TEXT NOT NULL DEFAULT '',
+                    row_index INTEGER NOT NULL DEFAULT 0,
+                    raw TEXT NOT NULL DEFAULT ''
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_waybills_operation ON waybills(operation)")
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 4
+        const val DB_VERSION = 5
     }
 }
