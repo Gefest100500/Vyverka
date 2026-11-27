@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,9 +49,6 @@ import com.vyverka.data.WAYBILL_COMMENTS
 import com.vyverka.data.WaybillItem
 import com.vyverka.data.WaybillStore
 import com.vyverka.data.matchesTail
-import com.vyverka.ui.imports.ImportKind
-import com.vyverka.ui.imports.ImportScreen
-import com.vyverka.util.ImportParser
 import com.vyverka.util.exportWaybills
 import com.vyverka.util.shareFile
 import androidx.compose.material3.DropdownMenu
@@ -70,25 +66,10 @@ fun WaybillsScreen(
     val items = store.items
 
     var query by remember { mutableStateOf("") }
-    var importOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf<WaybillItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-
-    if (importOpen) {
-        ImportScreen(
-            title = "Импорт «Товар в пути»",
-            kind = ImportKind.WAYBILLS,
-            onCancel = { importOpen = false },
-            onImport = { rows ->
-                val parsed = ImportParser.waybills(rows)
-                store.replaceAll(parsed.items, parsed.meta)
-                importOpen = false
-            },
-        )
-        return
-    }
 
     val visible = remember(items.toList(), query) {
         items.filter { item -> matchesTail(item.cart, query) }
@@ -117,14 +98,6 @@ fun WaybillsScreen(
                                 Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Импорт файла") },
-                                    leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        importOpen = true
-                                    },
-                                )
                                 DropdownMenuItem(
                                     text = { Text("Выгрузить в Excel") },
                                     leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
