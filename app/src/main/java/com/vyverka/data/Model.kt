@@ -109,9 +109,40 @@ data class WaybillItem(
     val quantity: Double,
     val amount: Double,
     val comment: String = "",
+    val contractor: String = "",
+    val opDate: String = "",
     val rowIndex: Int = 0,
     val raw: List<String> = emptyList(),
 )
+
+/** «РЦ Подольск Федеральный (а)» → «РЦ Подольск». */
+fun contractorCity(raw: String): String {
+    val value = raw.trim()
+    if (value.isEmpty()) return ""
+    val match = Regex("РЦ\\s+([А-Яа-яЁё\\-]+)").find(value)
+    if (match != null) return "РЦ ${match.groupValues[1]}"
+    return value.substringBefore(" (").trim()
+}
+
+/** Excel-серийник (46336) → 10.11.2026. */
+fun excelDate(raw: String): String {
+    val value = raw.trim()
+    if (value.isEmpty()) return ""
+    val number = value.replace(',', '.').toDoubleOrNull()
+    if (number != null && number > 1000) {
+        val date = java.time.LocalDate.of(1899, 12, 30).plusDays(number.toLong())
+        return date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }
+    // «11/10/26» из старых .xls → 10.11.2026
+    Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{2,4})$").find(value)?.let { match ->
+        val month = match.groupValues[1].toIntOrNull() ?: return@let
+        val day = match.groupValues[2].toIntOrNull() ?: return@let
+        val yearRaw = match.groupValues[3]
+        val year = if (yearRaw.length == 2) 2000 + (yearRaw.toIntOrNull() ?: 0) else yearRaw.toIntOrNull() ?: 0
+        return String.format(java.util.Locale.US, "%02d.%02d.%04d", day, month, year)
+    }
+    return value
+}
 
 /** Сравнение по последним 4 цифрам: «7706» найдёт тележку 13217706. */
 fun matchesTail(value: String, query: String, digits: Int = 4): Boolean {

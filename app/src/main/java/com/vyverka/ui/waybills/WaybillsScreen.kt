@@ -87,11 +87,7 @@ fun WaybillsScreen(
     }
 
     val visible = remember(items.toList(), query) {
-        items.filter { item ->
-            matchesTail(item.operation, query) ||
-                matchesTail(item.cart, query) ||
-                matchesTail(item.raw.getOrNull(15)?.toString().orEmpty(), query)
-        }
+        items.filter { item -> matchesTail(item.cart, query) }
     }
 
     val done = items.count { it.comment.isNotBlank() }
@@ -170,7 +166,7 @@ fun WaybillsScreen(
                 onValueChange = { query = it },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Поиск по последним 4 цифрам") },
+                placeholder = { Text("Поиск по последним 4 цифрам тележки") },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             )
             Spacer(Modifier.height(8.dp))
@@ -210,7 +206,20 @@ fun WaybillsScreen(
     target?.let { item ->
         AlertDialog(
             onDismissRequest = { target = null },
-            title = { Text(item.operation, fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
+            title = {
+                Column {
+                    Text(
+                        item.contractor.ifBlank { item.operation },
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "${item.opDate.ifBlank { "—" }}   ·   ${money(item.amount)} ₽",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
             text = {
                 Column {
                     Text(
@@ -304,35 +313,44 @@ private fun WaybillRow(item: WaybillItem, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(
-                item.operation,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 15.sp,
+                item.contractor.ifBlank { item.operation },
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${item.opDate.ifBlank { "—" }}   ·   ${money(item.amount)} ₽   ·   ${formatQty(item.quantity)} поз.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(2.dp))
             Text(
-                buildString {
-                    append("тележка ${item.cart.ifBlank { "—" }}")
-                    if (item.quantity > 0) {
-                        append(" · поз: ")
-                        append(if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity.toString())
-                    }
-                },
-                fontSize = 12.sp,
+                "тележка ${item.cart.ifBlank { "—" }}",
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (filled) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     item.comment,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
     }
+}
+
+private fun formatQty(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
+private fun money(value: Double): String {
+    val format = java.text.NumberFormat.getNumberInstance(java.util.Locale("ru", "RU"))
+    format.minimumFractionDigits = 2
+    format.maximumFractionDigits = 2
+    return format.format(value)
 }

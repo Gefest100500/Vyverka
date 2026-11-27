@@ -33,6 +33,7 @@ object TableReader {
                 for (column in 0 until sheet.columns) {
                     val cell = sheet.getCell(column, row)
                     cells += when (cell) {
+                        is jxl.DateCell -> java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.US).format(cell.date)
                         is jxl.NumberCell -> {
                             val value = cell.value
                             if (value == Math.floor(value) && !value.isInfinite()) {

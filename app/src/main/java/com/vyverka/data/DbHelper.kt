@@ -63,6 +63,8 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                 quantity REAL NOT NULL DEFAULT 0,
                 amount REAL NOT NULL DEFAULT 0,
                 comment TEXT NOT NULL DEFAULT '',
+                contractor TEXT NOT NULL DEFAULT '',
+                op_date TEXT NOT NULL DEFAULT '',
                 row_index INTEGER NOT NULL DEFAULT 0,
                 raw TEXT NOT NULL DEFAULT ''
             )
@@ -128,6 +130,8 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                     quantity REAL NOT NULL DEFAULT 0,
                     amount REAL NOT NULL DEFAULT 0,
                     comment TEXT NOT NULL DEFAULT '',
+                    contractor TEXT NOT NULL DEFAULT '',
+                    op_date TEXT NOT NULL DEFAULT '',
                     row_index INTEGER NOT NULL DEFAULT 0,
                     raw TEXT NOT NULL DEFAULT ''
                 )
@@ -135,10 +139,14 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             )
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_waybills_operation ON waybills(operation)")
         }
+        if (oldVersion in 5..5) {
+            db.execSQL("ALTER TABLE waybills ADD COLUMN contractor TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE waybills ADD COLUMN op_date TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 5
+        const val DB_VERSION = 6
     }
 }

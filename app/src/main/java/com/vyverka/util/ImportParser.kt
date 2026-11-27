@@ -4,6 +4,8 @@ import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletItem
 import com.vyverka.data.WaybillItem
+import com.vyverka.data.contractorCity
+import com.vyverka.data.excelDate
 
 class LocationsImport(
     val meta: ImportMeta,
@@ -150,6 +152,8 @@ object ImportParser {
         val qtyCol = findColumn(header, listOf("кол-во товаров", "количество товаров")) ?: 9
         val amountCol = findColumn(header, listOf("сумма операции")) ?: 10
         val commentCol = findColumn(header, waybillCommentKeys) ?: 7
+        val contractorCol = findColumn(header, listOf("контрагент")) ?: 12
+        val dateCol = findColumn(header, listOf("дата операции")) ?: 5
 
         val result = LinkedHashMap<String, WaybillItem>()
         for (index in start until rows.size) {
@@ -163,6 +167,8 @@ object ImportParser {
                 quantity = parseQuantity(row.getOrNull(qtyCol)),
                 amount = parseQuantity(row.getOrNull(amountCol)),
                 comment = row.getOrNull(commentCol)?.trim().orEmpty(),
+                contractor = contractorCity(row.getOrNull(contractorCol).orEmpty()),
+                opDate = excelDate(row.getOrNull(dateCol).orEmpty()),
                 rowIndex = index,
                 raw = row,
             )

@@ -249,7 +249,7 @@ class Repository(context: Context) {
     fun loadWaybills(): List<WaybillItem> {
         val result = mutableListOf<WaybillItem>()
         db.rawQuery(
-            "SELECT id, operation, cart, quantity, amount, comment, row_index, raw FROM waybills ORDER BY row_index, id",
+            "SELECT id, operation, cart, quantity, amount, comment, contractor, op_date, row_index, raw FROM waybills ORDER BY row_index, id",
             null,
         ).use { c ->
             while (c.moveToNext()) {
@@ -260,8 +260,10 @@ class Repository(context: Context) {
                     quantity = c.getDouble(3),
                     amount = c.getDouble(4),
                     comment = c.getString(5),
-                    rowIndex = c.getInt(6),
-                    raw = decode(c.getString(7)),
+                    contractor = c.getString(6),
+                    opDate = c.getString(7),
+                    rowIndex = c.getInt(8),
+                    raw = decode(c.getString(9)),
                 )
             }
         }
@@ -277,6 +279,8 @@ class Repository(context: Context) {
                 put("quantity", item.quantity)
                 put("amount", item.amount)
                 put("comment", item.comment)
+                put("contractor", item.contractor)
+                put("op_date", item.opDate)
                 put("row_index", item.rowIndex)
                 put("raw", encode(item.raw))
             },
@@ -299,6 +303,8 @@ class Repository(context: Context) {
                         put("quantity", item.quantity)
                         put("amount", item.amount)
                         put("comment", item.comment)
+                        put("contractor", item.contractor)
+                        put("op_date", item.opDate)
                         put("row_index", item.rowIndex)
                         put("raw", encode(item.raw))
                     },

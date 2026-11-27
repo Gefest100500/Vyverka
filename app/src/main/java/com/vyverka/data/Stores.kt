@@ -177,6 +177,35 @@ class WaybillStore(private val repo: Repository) {
     fun load() {
         items.clear()
         items.addAll(repo.loadWaybills())
+        backfill()
+    }
+
+    /** Дозаполняет контрагента и дату у записей, импортированных до 1.1.1. */
+    private fun backfill() {
+        val header = repo.loadMeta("waybills").header
+        if (header.isEmpty()) return
+        val contractorCol = header.indexOfFirst { it.contains("контрагент", ignoreCase = true) }
+        val dateCol = header.indexOfFirst { it.contains("дата операции", ignoreCase = true) }
+        if (contractorCol < 0 && dateCol < 0) return
+
+        for (index in items.indices) {
+            val item = items[index]
+            val contractor = if (contractorCol in item.raw.indices) {
+                contractorCity(item.raw[contractorCol]).ifBlank { item.contractor }
+            } else {
+                item.contractor
+            }
+            val opDate = if (dateCol in item.raw.indices) {
+                excelDate(item.raw[dateCol]).ifBlank { item.opDate }
+            } else {
+                item.opDate
+            }
+            if (contractor != item.contractor || opDate != item.opDate) {
+                val updated = item.copy(contractor = contractor, opDate = opDate)
+                items[index] = updated
+                repo.saveWaybill(updated)
+            }
+        }
     }
 
     fun setComment(id: Long, comment: String) {
