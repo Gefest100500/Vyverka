@@ -125,7 +125,7 @@ fun DmpScreen(
 
     val visible = items.filter {
         query.isBlank() ||
-            it.address.contains(query.trim(), ignoreCase = true) ||
+            com.vyverka.data.addressMatches(it.address, query) ||
             it.code.contains(query.trim(), ignoreCase = true)
     }
 

@@ -32,7 +32,8 @@ object ScanNormalizer {
 
     /** Сравнение адресов без разделителей и регистра. */
     fun sameAddress(a: String, b: String): Boolean {
-        fun clean(value: String) = value.uppercase().replace(Regex("[^0-9A-ZА-Я]"), "")
-        return clean(a) == clean(b)
+        val keyA = com.vyverka.data.addressKey(a)
+        val keyB = com.vyverka.data.addressKey(b)
+        return keyA.isNotEmpty() && keyA == keyB
     }
 }

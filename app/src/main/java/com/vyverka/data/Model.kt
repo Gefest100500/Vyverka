@@ -144,6 +144,36 @@ fun excelDate(raw: String): String {
     return value
 }
 
+/** Ключ адреса без разделителей и различий латиница/кириллица. */
+fun addressKey(value: String): String {
+    val sb = StringBuilder(value.length)
+    for (ch in value.uppercase()) {
+        when (ch) {
+            'A' -> sb.append('А')
+            'B' -> sb.append('В')
+            'C' -> sb.append('С')
+            'E' -> sb.append('Е')
+            'H' -> sb.append('Н')
+            'K' -> sb.append('К')
+            'M' -> sb.append('М')
+            'O' -> sb.append('О')
+            'P' -> sb.append('Р')
+            'T' -> sb.append('Т')
+            'X' -> sb.append('Х')
+            'Y' -> sb.append('У')
+            else -> if (ch.isLetterOrDigit()) sb.append(ch)
+        }
+    }
+    return sb.toString()
+}
+
+/** Адрес совпадает, если ключ запроса входит в ключ адреса. */
+fun addressMatches(address: String, query: String): Boolean {
+    val needle = addressKey(query)
+    if (needle.isEmpty()) return true
+    return addressKey(address).contains(needle)
+}
+
 /** Сравнение по последним 4 цифрам: «7706» найдёт тележку 13217706. */
 fun matchesTail(value: String, query: String, digits: Int = 4): Boolean {
     val needle = query.trim()
