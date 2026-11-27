@@ -7,6 +7,8 @@ import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -130,6 +133,13 @@ fun BarcodeScannerScreen(
 
             LaunchedEffect(controller) {
                 controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+                // Одинаковое соотношение сторон у превью и анализа — иначе рамки
+                // считаются по другому кадру и «уезжают».
+                val selector = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                    .build()
+                controller.setPreviewResolutionSelector(selector)
+                controller.setImageAnalysisResolutionSelector(selector)
                 controller.bindToLifecycle(lifecycleOwner)
             }
             LaunchedEffect(torch) { controller.enableTorch(torch) }
@@ -163,21 +173,23 @@ fun BarcodeScannerScreen(
                     }
                     val rotation = imageProxy.imageInfo.rotationDegrees
                     val image = InputImage.fromMediaImage(media, rotation)
+                    // Координаты рамок ML Kit отдаёт уже в повёрнутом изображении.
+                    val rotated = rotation % 180 != 0
+                    val frameWidth = (if (rotated) image.height else image.width).coerceAtLeast(1).toFloat()
+                    val frameHeight = (if (rotated) image.width else image.height).coerceAtLeast(1).toFloat()
                     scanner.process(image)
                         .addOnSuccessListener { codes ->
-                            val rawWidth = image.width.coerceAtLeast(1).toFloat()
-                            val rawHeight = image.height.coerceAtLeast(1).toFloat()
                             val found = codes.mapNotNull { barcode ->
                                 val value = barcode.rawValue?.trim()
                                 val box = barcode.boundingBox
                                 if (value.isNullOrEmpty() || box == null) null else Detection(
                                     value = value,
-                                    left = box.left / rawWidth,
-                                    top = box.top / rawHeight,
-                                    right = box.right / rawWidth,
-                                    bottom = box.bottom / rawHeight,
-                                    imageWidth = rawWidth.toInt(),
-                                    imageHeight = rawHeight.toInt(),
+                                    left = box.left / frameWidth,
+                                    top = box.top / frameHeight,
+                                    right = box.right / frameWidth,
+                                    bottom = box.bottom / frameHeight,
+                                    imageWidth = frameWidth.toInt(),
+                                    imageHeight = frameHeight.toInt(),
                                 )
                             }
                             main.post {
@@ -264,17 +276,32 @@ fun BarcodeScannerScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(vertical = 18.dp),
+                    .navigationBarsPadding()
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .padding(vertical = 18.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    candidate?.let { "Код: ${it.value} — нажми, чтобы выбрать" }
-                        ?: "Наведите камеру на штрихкод адреса",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                )
+                if (candidate != null) {
+                    Text(
+                        "Код: ${candidate.value}",
+                        color = Color(0xFF38BDF8),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    Text(
+                        "Нажми в любом месте — откроется адрес",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                    )
+                } else {
+                    Text(
+                        "Наведи камеру так, чтобы штрихкод попал в рамку",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                    )
+                }
             }
         }
     }
