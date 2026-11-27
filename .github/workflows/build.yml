@@ -18,12 +18,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Лицензии Android SDK
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Сборка debug APK
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
