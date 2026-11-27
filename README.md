@@ -1,5 +1,11 @@
 # Выверка — Android-приложение для инвентаризации торгового зала
 
+[![build](https://github.com/Gefest100500/vyverka/actions/workflows/build.yml/badge.svg)](https://github.com/Gefest100500/vyverka/actions/workflows/build.yml)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF)
+![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
+![minSdk](https://img.shields.io/badge/minSdk-26-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 Мобильный инструмент аудитора: приложение принимает выгрузки из учётной системы,
 проводит по залу по адресам, паллетам и операциям «товар в пути», фиксирует
 результаты и возвращает данные обратно в том же формате Excel.
@@ -97,3 +103,7 @@ app/src/main/java/com/vyverka/
 
 Приложение используется в работе: 5000+ адресов, 150+ паллет на один обход.
 Данные реальных магазинов в репозитории отсутствуют.
+
+## Лицензия
+
+MIT — см. [LICENSE](LICENSE).
