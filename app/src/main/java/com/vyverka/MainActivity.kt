@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -155,7 +156,20 @@ fun VyverkaApp() {
         0 -> VyverkaScreen(store = vyverkaStore, tab = tab, onTab = { tab = it }, onOpenSync = { syncOpen = true })
         1 -> PalletsScreen(store = palletStore, tab = tab, onTab = { tab = it })
         2 -> com.vyverka.ui.waybills.WaybillsScreen(store = waybillStore, tab = tab, onTab = { tab = it })
-        else -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
+        3 -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
+        else -> com.vyverka.ui.settings.SettingsScreen(
+            store = vyverkaStore,
+            tab = tab,
+            onTab = { tab = it },
+            onOpenSync = { syncOpen = true },
+            onImport = { manualImport = true },
+            onClearAll = {
+                vyverkaStore.clear()
+                palletStore.clear()
+                waybillStore.clear()
+                dmpStore.clear()
+            },
+        )
     }
 }
 
@@ -185,6 +199,12 @@ fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
             onClick = { onSelect(3) },
             icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
             label = { Text("ДМП") },
+        )
+        NavigationBarItem(
+            selected = selected == 4,
+            onClick = { onSelect(4) },
+            icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+            label = { Text("Настройки") },
         )
     }
 }
@@ -440,7 +460,11 @@ fun VyverkaScreen(
                             },
                             onZoneClick = { zoneTarget = item },
                             onMissing = { store.toggleMissing(item.id) },
-                            onNoShk = { store.toggleNoShk(item.id) },
+                            onPrint = {
+                                if (item.code.isNotBlank() && !item.missing) {
+                                    com.vyverka.util.LabelPrint.printLabel(context, item.code, item.address)
+                                }
+                            },
                         )
                     }
                 }
@@ -686,7 +710,7 @@ private fun LocationRow(
     onCheck: (Boolean) -> Unit,
     onZoneClick: () -> Unit,
     onMissing: () -> Unit,
-    onNoShk: () -> Unit,
+    onPrint: () -> Unit,
 ) {
     val background = when {
         item.missing -> MaterialTheme.colorScheme.errorContainer
@@ -751,12 +775,15 @@ private fun LocationRow(
                 onClick = onZoneClick,
                 label = { Text(zoneCode(item.zone).ifBlank { "—" }, fontSize = 12.sp) },
             )
-            IconButton(onClick = onNoShk, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onPrint, enabled = !item.missing, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Print,
-                    contentDescription = "Нет ШК — напечатать",
-                    tint = if (item.note == "ШК") MaterialTheme.colorScheme.secondary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentDescription = "Напечатать адрес",
+                    tint = when {
+                        item.missing -> MaterialTheme.colorScheme.outline
+                        item.note == "ШК" -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             IconButton(onClick = onMissing, modifier = Modifier.size(40.dp)) {

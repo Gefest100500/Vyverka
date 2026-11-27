@@ -1,0 +1,249 @@
+package com.vyverka.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vyverka.AppNavBar
+import com.vyverka.BuildConfig
+import com.vyverka.data.VyverkaStore
+import com.vyverka.util.LabelPrint
+import com.vyverka.util.exportVyverka
+import com.vyverka.util.shareFile
+
+/**
+ * Вкладка «Настройки»: принтер, файлы, данные, о программе.
+ *
+ * Импорт, экспорт и обмен раньше жили в меню «⋮» на экране выверки — здесь
+ * они собраны в одном месте, чтобы не искать по экранам.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    store: VyverkaStore,
+    tab: Int,
+    onTab: (Int) -> Unit,
+    onOpenSync: () -> Unit,
+    onImport: () -> Unit,
+    onClearAll: () -> Unit,
+) {
+    val context = LocalContext.current
+    var clearOpen by remember { mutableStateOf(false) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Настройки", fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+        bottomBar = { AppNavBar(selected = tab, onSelect = onTab) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionTitle("Принтер")
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Печать этикеток", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Сейчас печать идёт через системное окно Android: можно отправить " +
+                            "на принтер или сохранить в PDF. Прямая печать на термопринтер " +
+                            "появится, когда определимся с моделью.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Этикетка: сверху штрихкод ШК, снизу адрес.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(
+                        onClick = {
+                            LabelPrint.printLabel(
+                                context,
+                                "S10001",
+                                "ТЗ·СТ·Р07·07.1·03",
+                            )
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Print, contentDescription = null)
+                        Spacer(Modifier.height(0.dp))
+                        Text("  Тест печати")
+                    }
+                }
+            }
+
+            SectionTitle("Файлы")
+
+            SettingsRow(
+                icon = Icons.Outlined.UploadFile,
+                title = "Импорт адресов",
+                subtitle = "Загрузить выгрузку из модуля инвентаризации",
+                onClick = onImport,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Экспорт в Excel",
+                subtitle = "Сохранить выверку в исходном формате",
+                onClick = {
+                    val file = exportVyverka(context, store.items, store.meta)
+                    shareFile(
+                        context,
+                        file,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "Выгрузить выверку",
+                    )
+                },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.CloudDownload,
+                title = "Обмен с GitHub",
+                subtitle = "Забрать выгрузку и отправить результат",
+                onClick = onOpenSync,
+            )
+
+            SectionTitle("Данные")
+
+            SettingsRow(
+                icon = Icons.Outlined.DeleteOutline,
+                title = "Очистить данные",
+                subtitle = "Удалить адреса, паллеты, товар в пути и ДМП",
+                onClick = { clearOpen = true },
+                tint = MaterialTheme.colorScheme.error,
+            )
+
+            SectionTitle("О программе")
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Info, contentDescription = null)
+                        Text(
+                            "  Выверка ${BuildConfig.VERSION_NAME}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Выверка местоположений: адреса, паллеты, товар в пути, ДМП.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Очистить данные?") },
+            text = { Text("Будут удалены все загруженные адреса, паллеты, товар в пути и фото ДМП. Отменить нельзя.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        clearOpen = false
+                        onClearAll()
+                    },
+                ) { Text("Очистить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text.uppercase(),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+    )
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint)
+            Column(modifier = Modifier.padding(start = 14.dp)) {
+                Text(title, fontSize = 15.sp, color = tint, fontWeight = FontWeight.Medium)
+                Text(
+                    subtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
