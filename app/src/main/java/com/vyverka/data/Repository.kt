@@ -117,23 +117,29 @@ class Repository(context: Context) {
 
     /** По отсканированному коду находит адрес в базе выверки. */
     fun resolveScan(raw: String): ScanMatch {
-        val value = raw.trim()
-        if (value.isEmpty()) return ScanMatch("", "")
-        val upper = value.uppercase()
+        val normalized = com.vyverka.util.ScanNormalizer.normalize(raw)
+        if (normalized.isEmpty()) return ScanMatch("", "")
+        val candidate = com.vyverka.util.ScanNormalizer.extractCode(normalized) ?: normalized
 
         db.rawQuery(
             "SELECT code, address FROM locations WHERE UPPER(code) = ? LIMIT 1",
-            arrayOf(upper),
+            arrayOf(candidate),
+        ).use { c ->
+            if (c.moveToNext()) return ScanMatch(c.getString(0), c.getString(1))
+        }
+        db.rawQuery(
+            "SELECT code, address FROM locations WHERE UPPER(code) = ? LIMIT 1",
+            arrayOf(normalized),
         ).use { c ->
             if (c.moveToNext()) return ScanMatch(c.getString(0), c.getString(1))
         }
         db.rawQuery(
             "SELECT code, address FROM locations WHERE UPPER(address) = ? LIMIT 1",
-            arrayOf(upper),
+            arrayOf(normalized),
         ).use { c ->
             if (c.moveToNext()) return ScanMatch(c.getString(0), c.getString(1))
         }
-        return ScanMatch(value, value)
+        return ScanMatch(candidate, candidate)
     }
 
     // ── паллеты ──────────────────────────────────────────────────────────────

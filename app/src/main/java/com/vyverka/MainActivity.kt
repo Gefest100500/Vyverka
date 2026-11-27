@@ -189,23 +189,22 @@ fun VyverkaScreen(
     var clearOpen by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var scannedId by remember { mutableStateOf<Long?>(null) }
+    var notFoundScan by remember { mutableStateOf<String?>(null) }
 
     if (scanning) {
         com.vyverka.ui.scanner.BarcodeScannerScreen(
             onCode = { code ->
                 scanning = false
-                val value = code.trim()
-                val found = items.firstOrNull {
-                    it.code.equals(value, ignoreCase = true) || it.address.equals(value, ignoreCase = true)
-                }
+                val normalized = com.vyverka.util.ScanNormalizer.normalize(code)
+                val extracted = com.vyverka.util.ScanNormalizer.extractCode(normalized) ?: normalized
+                val found = items.firstOrNull { it.code.equals(extracted, true) }
+                    ?: items.firstOrNull { it.code.equals(normalized, true) }
+                    ?: items.firstOrNull { com.vyverka.util.ScanNormalizer.sameAddress(it.address, normalized) }
+                    ?: items.firstOrNull { it.code.isNotBlank() && normalized.endsWith(it.code, true) }
                 if (found != null) {
                     scannedId = found.id
                 } else {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Адрес не найден: $value",
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
+                    notFoundScan = normalized
                 }
             },
             onBack = { scanning = false },
@@ -413,6 +412,34 @@ fun VyverkaScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { closeZonePicker() }) { Text("Отмена") } },
+        )
+    }
+
+    notFoundScan?.let { value ->
+        AlertDialog(
+            onDismissRequest = { notFoundScan = null },
+            title = { Text("ШК не найден") },
+            text = {
+                Column {
+                    Text(value, fontFamily = FontFamily.Monospace, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Такого штрихкода нет в загруженной выгрузке. Возможно, этикетка новая " +
+                            "или данные устарели — попробуй обновить выгрузку из GitHub.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    notFoundScan = null
+                    scanning = true
+                }) { Text("Сканировать снова") }
+            },
+            dismissButton = {
+                TextButton(onClick = { notFoundScan = null }) { Text("Закрыть") }
+            },
         )
     }
 
