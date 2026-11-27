@@ -39,6 +39,11 @@ class VyverkaStore(private val repo: Repository) {
         it.copy(zone = zone, checked = true, missing = false)
     }
 
+    /** Отвязывает аналитическую зону, остальные отметки не трогает. */
+    fun clearZone(id: Long) = update(id) {
+        it.copy(zone = "")
+    }
+
     /** Отметка «проверено». Если адрес был обнулён — примечание снимаем. */
     fun setChecked(id: Long, value: Boolean) = update(id) { current ->
         when {

@@ -466,6 +466,28 @@ fun VyverkaScreen(
                 Column {
                     Text("Аналитическая зона", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Очистить зону",
+                            modifier = Modifier.weight(1f),
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = {
+                                store.clearZone(item.id)
+                                zoneTarget = null
+                                if (zoneFromScan) {
+                                    zoneFromScan = false
+                                    pendingScrollId = item.id
+                                }
+                            },
+                            enabled = item.zone.isNotBlank(),
+                        ) { Text("Очистить") }
+                    }
                     LazyColumn(modifier = Modifier.height(360.dp)) {
                         items(ZONES) { zone ->
                             Row(
