@@ -43,9 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.AppNavBar
 import com.vyverka.BuildConfig
+import com.vyverka.data.PalletStore
 import com.vyverka.data.VyverkaStore
+import com.vyverka.data.WaybillStore
+import com.vyverka.ui.imports.ImportKind
 import com.vyverka.util.LabelPrint
+import com.vyverka.util.exportPallets
 import com.vyverka.util.exportVyverka
+import com.vyverka.util.exportWaybills
 import com.vyverka.util.shareFile
 
 /**
@@ -58,10 +63,12 @@ import com.vyverka.util.shareFile
 @Composable
 fun SettingsScreen(
     store: VyverkaStore,
+    palletStore: PalletStore,
+    waybillStore: WaybillStore,
     tab: Int,
     onTab: (Int) -> Unit,
     onOpenSync: () -> Unit,
-    onImport: () -> Unit,
+    onImport: (ImportKind) -> Unit,
     onClearAll: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,12 +136,24 @@ fun SettingsScreen(
                 icon = Icons.Outlined.UploadFile,
                 title = "Импорт адресов",
                 subtitle = "Загрузить выгрузку из модуля инвентаризации",
-                onClick = onImport,
+                onClick = { onImport(ImportKind.LOCATIONS) },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.UploadFile,
+                title = "Импорт паллет",
+                subtitle = "Выгрузка по паллетам",
+                onClick = { onImport(ImportKind.PALLETS) },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.UploadFile,
+                title = "Импорт товара в пути",
+                subtitle = "Выгрузка по товару в пути",
+                onClick = { onImport(ImportKind.WAYBILLS) },
             )
             SettingsRow(
                 icon = Icons.Outlined.FileDownload,
-                title = "Экспорт в Excel",
-                subtitle = "Сохранить выверку в исходном формате",
+                title = "Экспорт выверки",
+                subtitle = "Сохранить адреса в исходном формате",
                 onClick = {
                     val file = exportVyverka(context, store.items, store.meta)
                     shareFile(
@@ -142,6 +161,34 @@ fun SettingsScreen(
                         file,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         "Выгрузить выверку",
+                    )
+                },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Экспорт паллет",
+                subtitle = "Сохранить паллеты в Excel",
+                onClick = {
+                    val file = exportPallets(context, palletStore.items, palletStore.meta)
+                    shareFile(
+                        context,
+                        file,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "Выгрузить паллеты",
+                    )
+                },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Экспорт товара в пути",
+                subtitle = "Сохранить товар в пути в Excel",
+                onClick = {
+                    val file = exportWaybills(context, waybillStore.items, waybillStore.meta)
+                    shareFile(
+                        context,
+                        file,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "Выгрузить товар в пути",
                     )
                 },
             )

@@ -137,36 +137,11 @@ fun DmpScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     Text("${items.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Сканировать адрес") },
-                                leadingIcon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    scanning = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Ввести адрес вручную") },
-                                leadingIcon = { Icon(Icons.Outlined.Keyboard, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    manualOpen = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Очистить данные") },
-                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    clearOpen = true
-                                },
-                            )
-                        }
+                    IconButton(onClick = { manualOpen = true }) {
+                        Icon(Icons.Outlined.Keyboard, contentDescription = "Ввести адрес вручную")
+                    }
+                    IconButton(onClick = { scanning = true }) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
                     }
                 },
             )

@@ -93,35 +93,6 @@ fun WaybillsScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(end = 4.dp),
                         )
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Выгрузить в Excel") },
-                                    leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        val file = exportWaybills(context, items.toList(), store.meta)
-                                        shareFile(
-                                            context,
-                                            file,
-                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            "Отправить «Товар в пути»",
-                                        )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Очистить данные") },
-                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        clearOpen = true
-                                    },
-                                )
-                            }
-                        }
                     },
                 )
                 LinearProgressIndicator(

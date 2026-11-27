@@ -122,7 +122,7 @@ fun VyverkaApp() {
     val dmpStore = remember { DmpStore(repo).apply { load() } }
     var tab by remember { mutableIntStateOf(0) }
     var syncOpen by remember { mutableStateOf(false) }
-    var manualImport by remember { mutableStateOf(false) }
+    var importKind by remember { mutableStateOf<com.vyverka.ui.imports.ImportKind?>(null) }
 
     if (syncOpen) {
         com.vyverka.ui.sync.SyncScreen(
@@ -132,21 +132,37 @@ fun VyverkaApp() {
             onClose = { syncOpen = false },
             onManualImport = {
                 syncOpen = false
-                manualImport = true
+                importKind = com.vyverka.ui.imports.ImportKind.LOCATIONS
             },
         )
         return
     }
 
-    if (manualImport) {
+    importKind?.let { kind ->
         com.vyverka.ui.imports.ImportScreen(
-            title = "Импорт адресов",
-            kind = com.vyverka.ui.imports.ImportKind.LOCATIONS,
-            onCancel = { manualImport = false },
+            title = when (kind) {
+                com.vyverka.ui.imports.ImportKind.LOCATIONS -> "Импорт адресов"
+                com.vyverka.ui.imports.ImportKind.PALLETS -> "Импорт паллет"
+                com.vyverka.ui.imports.ImportKind.WAYBILLS -> "Импорт товара в пути"
+            },
+            kind = kind,
+            onCancel = { importKind = null },
             onImport = { rows ->
-                val parsed = com.vyverka.util.ImportParser.locations(rows)
-                vyverkaStore.replaceAll(parsed.items, parsed.meta)
-                manualImport = false
+                when (kind) {
+                    com.vyverka.ui.imports.ImportKind.LOCATIONS -> {
+                        val parsed = com.vyverka.util.ImportParser.locations(rows)
+                        vyverkaStore.replaceAll(parsed.items, parsed.meta)
+                    }
+                    com.vyverka.ui.imports.ImportKind.PALLETS -> {
+                        val parsed = com.vyverka.util.ImportParser.pallets(rows)
+                        palletStore.replaceAll(parsed.items, parsed.meta)
+                    }
+                    com.vyverka.ui.imports.ImportKind.WAYBILLS -> {
+                        val parsed = com.vyverka.util.ImportParser.waybills(rows)
+                        waybillStore.replaceAll(parsed.items, parsed.meta)
+                    }
+                }
+                importKind = null
             },
         )
         return
@@ -159,10 +175,12 @@ fun VyverkaApp() {
         3 -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
         else -> com.vyverka.ui.settings.SettingsScreen(
             store = vyverkaStore,
+            palletStore = palletStore,
+            waybillStore = waybillStore,
             tab = tab,
             onTab = { tab = it },
             onOpenSync = { syncOpen = true },
-            onImport = { manualImport = true },
+            onImport = { kind -> importKind = kind },
             onClearAll = {
                 vyverkaStore.clear()
                 palletStore.clear()
@@ -320,48 +338,8 @@ fun VyverkaScreen(
                             modifier = Modifier.padding(end = 4.dp),
                         )
                         Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Сканировать адрес") },
-                                    leadingIcon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        scanning = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Обмен с GitHub") },
-                                    leadingIcon = { Icon(Icons.Outlined.CloudDownload, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        onOpenSync()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Выгрузить в Excel") },
-                                    leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        val file = exportVyverka(context, items.toList(), store.meta)
-                                        shareFile(
-                                            context,
-                                            file,
-                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            "Выгрузить выверку",
-                                        )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Очистить данные") },
-                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        clearOpen = true
-                                    },
-                                )
+                            IconButton(onClick = { scanning = true }) {
+                                Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
                             }
                         }
                     },

@@ -106,29 +106,6 @@ fun PalletsScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(end = 4.dp),
                         )
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Импорт файла") },
-                                    leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        importOpen = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Очистить данные") },
-                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        clearOpen = true
-                                    },
-                                )
-                            }
-                        }
                     },
                 )
                 LinearProgressIndicator(
