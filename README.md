@@ -5,6 +5,7 @@
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26-brightgreen)](https://developer.android.com)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Gefest100500/Vyverka?label=APK)](https://github.com/Gefest100500/Vyverka/releases/latest)
 
 Мобильный инструмент аудитора: приложение принимает выгрузки из учётной системы,
 проводит по залу по адресам, паллетам и операциям «товар в пути», фиксирует
@@ -17,6 +18,8 @@
 </p>
 
 > На скриншотах — демонстрационные данные, сгенерированные для репозитория.
+
+**Скачать APK:** [последний релиз](https://github.com/Gefest100500/Vyverka/releases/latest).
 
 ## Возможности
 
