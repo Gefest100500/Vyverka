@@ -33,7 +33,10 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -207,6 +210,7 @@ fun VyverkaScreen(
     var pendingScrollId by remember { mutableStateOf<Long?>(null) }
     var highlightedId by remember { mutableStateOf<Long?>(null) }
     var zoneFromScan by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(highlightedId) {
@@ -288,30 +292,58 @@ fun VyverkaScreen(
                     title = { Text("Выверка", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
-                        IconButton(onClick = { scanning = true }) {
-                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
-                        }
-                        IconButton(onClick = onOpenSync) {
-                            Icon(Icons.Outlined.CloudDownload, contentDescription = "Обмен с GitHub")
-                        }
-                        IconButton(onClick = {
-                            val file = exportVyverka(context, items.toList(), store.meta)
-                            shareFile(
-                                context,
-                                file,
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "Выгрузить выверку",
-                            )
-                        }) {
-                            Icon(Icons.Outlined.FileDownload, contentDescription = "Выгрузить в Excel")
-                        }
                         Text(
                             "$checkedCount / $total",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(end = 16.dp),
+                            modifier = Modifier.padding(end = 4.dp),
                         )
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Сканировать адрес") },
+                                    leadingIcon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        scanning = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Обмен с GitHub") },
+                                    leadingIcon = { Icon(Icons.Outlined.CloudDownload, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onOpenSync()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Выгрузить в Excel") },
+                                    leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        val file = exportVyverka(context, items.toList(), store.meta)
+                                        shareFile(
+                                            context,
+                                            file,
+                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                            "Выгрузить выверку",
+                                        )
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Очистить данные") },
+                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        clearOpen = true
+                                    },
+                                )
+                            }
+                        }
                     },
                 )
                 LinearProgressIndicator(
@@ -334,13 +366,6 @@ fun VyverkaScreen(
                             Text("$checkedCount из $total проверено", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         TextButton(onClick = { bulkOpen = true }) { Text("Обнулить по зоне") }
-                        IconButton(onClick = { clearOpen = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                Icons.Outlined.DeleteOutline,
-                                contentDescription = "Очистить данные",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
                 AppNavBar(selected = tab, onSelect = onTab)

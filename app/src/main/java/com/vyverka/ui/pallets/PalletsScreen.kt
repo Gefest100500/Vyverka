@@ -50,6 +50,9 @@ import com.vyverka.data.PalletStore
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
 import com.vyverka.util.ImportParser
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.MoreVert
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +65,7 @@ fun PalletsScreen(
     var query by remember { mutableStateOf("") }
     var importOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     if (importOpen) {
         ImportScreen(
@@ -95,23 +99,36 @@ fun PalletsScreen(
                     title = { Text("Выверка паллет", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
-                        IconButton(onClick = { importOpen = true }) {
-                            Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт паллет")
-                        }
-                        IconButton(onClick = { clearOpen = true }) {
-                            Icon(
-                                Icons.Outlined.DeleteOutline,
-                                contentDescription = "Очистить данные",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                         Text(
                             "$done / ${items.size}",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(end = 16.dp),
+                            modifier = Modifier.padding(end = 4.dp),
                         )
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Импорт файла") },
+                                    leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        importOpen = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Очистить данные") },
+                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        clearOpen = true
+                                    },
+                                )
+                            }
+                        }
                     },
                 )
                 LinearProgressIndicator(

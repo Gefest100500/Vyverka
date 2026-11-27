@@ -76,6 +76,9 @@ import com.vyverka.data.dmpPhotoFile
 import com.vyverka.ui.scanner.BarcodeScannerScreen
 import kotlinx.coroutines.delay
 import java.io.File
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.MoreVert
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +95,7 @@ fun DmpScreen(
     var manualOpen by remember { mutableStateOf(false) }
     var photoItem by remember { mutableStateOf<DmpItem?>(null) }
     var clearOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     if (scanning) {
         BarcodeScannerScreen(
@@ -133,18 +137,36 @@ fun DmpScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     Text("${items.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                    IconButton(onClick = { manualOpen = true }) {
-                        Icon(Icons.Outlined.Keyboard, contentDescription = "Ввести адрес вручную")
-                    }
-                    IconButton(onClick = { scanning = true }) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Сканировать адрес")
-                    }
-                    IconButton(onClick = { clearOpen = true }) {
-                        Icon(
-                            Icons.Outlined.DeleteOutline,
-                            contentDescription = "Очистить ДМП",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "Ещё")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Сканировать адрес") },
+                                leadingIcon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    scanning = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ввести адрес вручную") },
+                                leadingIcon = { Icon(Icons.Outlined.Keyboard, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    manualOpen = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Очистить данные") },
+                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    clearOpen = true
+                                },
+                            )
+                        }
                     }
                 },
             )
