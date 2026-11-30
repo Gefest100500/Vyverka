@@ -221,12 +221,12 @@ class WaybillStore(private val repo: Repository) {
         repo.saveWaybill(updated)
     }
 
-    /** Проставить комментарий всем, у кого он ещё не выбран. */
-    fun bulkComment(comment: String): Int {
+    /** Проставить комментарий всем, у кого он ещё не выбран (или по условию). */
+    fun bulkComment(comment: String, predicate: (WaybillItem) -> Boolean = { it.comment.isBlank() }): Int {
         var count = 0
         for (index in items.indices) {
             val current = items[index]
-            if (current.comment.isBlank()) {
+            if (predicate(current)) {
                 val updated = current.copy(comment = comment)
                 items[index] = updated
                 repo.saveWaybill(updated)

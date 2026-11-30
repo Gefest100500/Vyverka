@@ -1,5 +1,6 @@
 package com.vyverka.ui.pallets
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +66,7 @@ fun PalletsScreen(
 ) {
     val items = store.items
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(PalletFilter.ALL) }
     var importOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -82,7 +86,13 @@ fun PalletsScreen(
     }
 
     val visible = items
-        .filter { query.isBlank() || it.number.contains(query.trim(), ignoreCase = true) }
+        .filter { item ->
+            (query.isBlank() || item.number.contains(query.trim(), ignoreCase = true)) &&
+                when (filter) {
+                    PalletFilter.ALL -> true
+                    PalletFilter.NOT_FOUND -> item.state == 0
+                }
+        }
         .sortedWith(
             compareBy(
                 { it.number.trim().toLongOrNull() ?: Long.MAX_VALUE },
@@ -128,6 +138,23 @@ fun PalletsScreen(
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             )
             Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PalletFilter.entries.forEach { option ->
+                    FilterChip(
+                        selected = filter == option,
+                        onClick = { filter = option },
+                        label = { Text(option.label, fontSize = 13.sp) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
 
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -177,6 +204,11 @@ fun PalletsScreen(
             },
         )
     }
+}
+
+private enum class PalletFilter(val label: String) {
+    ALL("Все"),
+    NOT_FOUND("Не найдено"),
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.vyverka.ui.waybills
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileDownload
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,17 +69,21 @@ fun WaybillsScreen(
     val items = store.items
 
     var query by remember { mutableStateOf("") }
+    var onlyBlank by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf<WaybillItem?>(null) }
     var bulkOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
-    val visible = remember(items.toList(), query) {
-        items.filter { item -> matchesTail(item.cart, query) }
+    val visible = remember(items.toList(), query, onlyBlank) {
+        items.filter { item ->
+            matchesTail(item.cart, query) && (!onlyBlank || item.comment.isBlank())
+        }
     }
 
     val done = items.count { it.comment.isNotBlank() }
     val total = items.size
+    val blankVisible = visible.count { it.comment.isBlank() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -112,12 +119,12 @@ fun WaybillsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Без комментария: ${total - done}",
+                                "Без комментария: $blankVisible",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { bulkOpen = true }) { Text("Проставить всем") }
+                        TextButton(onClick = { bulkOpen = true }, enabled = blankVisible > 0) { Text("Проставить всем") }
                     }
                 }
                 AppNavBar(selected = tab, onSelect = onTab)
@@ -134,6 +141,26 @@ fun WaybillsScreen(
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             )
             Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !onlyBlank,
+                    onClick = { onlyBlank = false },
+                    label = { Text("Все", fontSize = 13.sp) },
+                )
+                FilterChip(
+                    selected = onlyBlank,
+                    onClick = { onlyBlank = true },
+                    label = { Text("Без комментария", fontSize = 13.sp) },
+                )
+            }
+            Spacer(Modifier.height(4.dp))
 
             if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -233,14 +260,15 @@ fun WaybillsScreen(
             text = {
                 Column {
                     Text(
-                        "Проставится ${items.count { it.comment.isBlank() }} записям без комментария:",
+                        "Проставится $blankVisible записям без комментария:",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
                     WAYBILL_COMMENTS.forEach { comment ->
                         TextButton(onClick = {
-                            store.bulkComment(comment)
+                            val ids = visible.filter { it.comment.isBlank() }.map { it.id }.toSet()
+                            store.bulkComment(comment) { it.id in ids }
                             bulkOpen = false
                         }) { Text(comment, fontSize = 13.sp) }
                     }
