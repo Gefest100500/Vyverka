@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -606,8 +607,19 @@ fun VyverkaScreen(
                     }
                     LazyColumn(modifier = Modifier.height(360.dp)) {
                         items(ZONES) { zone ->
+                            val chooseZone = {
+                                store.setZone(item.id, zone.code)
+                                zoneTarget = null
+                                if (zoneFromScan) {
+                                    zoneFromScan = false
+                                    pendingScrollId = item.id
+                                }
+                            }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = chooseZone)
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -618,14 +630,7 @@ fun VyverkaScreen(
                                     else MaterialTheme.colorScheme.onSurface,
                                     fontSize = 14.sp,
                                 )
-                                TextButton(onClick = {
-                                    store.setZone(item.id, zone.code)
-                                    zoneTarget = null
-                                    if (zoneFromScan) {
-                                        zoneFromScan = false
-                                        pendingScrollId = item.id
-                                    }
-                                }) { Text("Выбрать") }
+                                TextButton(onClick = chooseZone) { Text("Выбрать") }
                             }
                         }
                     }
