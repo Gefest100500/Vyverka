@@ -830,7 +830,12 @@ private fun LocationRow(
         else -> MaterialTheme.colorScheme.surface
     }
 
-    Surface(color = background, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        onClick = { if (!item.missing) onCheck(!item.checked) },
+        color = background,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
