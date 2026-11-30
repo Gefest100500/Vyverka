@@ -44,9 +44,10 @@ class VyverkaStore(private val repo: Repository) {
         it.copy(zone = "")
     }
 
-    /** Отметка «проверено». Если адрес был обнулён — примечание снимаем. */
+    /** Отметка «проверено». Без аналитической зоны проверенным стать нельзя. */
     fun setChecked(id: Long, value: Boolean) = update(id) { current ->
         when {
+            value && current.zone.isBlank() -> current
             value && current.note == "Обнулить" -> current.copy(checked = true, missing = false, note = "")
             else -> current.copy(checked = value, missing = false)
         }
@@ -65,11 +66,13 @@ class VyverkaStore(private val repo: Repository) {
         }
     }
 
-    /** Отметить все адреса стеллажа (кроме отсутствующих). */
+    /** Отметить все адреса стеллажа, у которых уже есть зона (кроме отсутствующих). */
     fun markAllInRack(rackKey: String) {
         for (index in items.indices) {
             val current = items[index]
-            if (AddressParts.of(current.address).rackKey == rackKey && !current.missing && !current.checked) {
+            if (AddressParts.of(current.address).rackKey == rackKey &&
+                !current.missing && !current.checked && current.zone.isNotBlank()
+            ) {
                 val updated = current.copy(checked = true)
                 items[index] = updated
                 repo.saveLocation(updated)

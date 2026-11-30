@@ -22,8 +22,8 @@ android {
         applicationId = "com.vyverka"
         minSdk = 26
         targetSdk = 37
-        versionCode = 27
-        versionName = "1.2.6"
+        versionCode = 28
+        versionName = "1.2.7"
 
         buildConfigField("String", "GITHUB_TOKEN", "\"${secret("github.token")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${secret("github.repo")}\"")

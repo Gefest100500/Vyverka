@@ -546,8 +546,11 @@ fun VyverkaScreen(
                             item = item,
                             highlighted = item.id == highlightedId,
                             onCheck = { value ->
-                                store.setChecked(item.id, value)
-                                if (value && item.zone.isBlank()) zoneTarget = item
+                                if (value && item.zone.isBlank()) {
+                                    zoneTarget = item
+                                } else {
+                                    store.setChecked(item.id, value)
+                                }
                             },
                             onZoneClick = { zoneTarget = item },
                             onMissing = { store.toggleMissing(item.id) },
