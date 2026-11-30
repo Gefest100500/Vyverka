@@ -16,7 +16,7 @@ import java.net.URLEncoder
  */
 object UpdateChecker {
 
-    private const val PUBLIC_KEY = "https://disk.yandex.ru/d/jaOACVQoaxw46w"
+    private const val PUBLIC_KEY = "https://disk.yandex.ru/d/WY9PLgLfM04WbQ"
     private const val API = "https://cloud-api.yandex.net/v1/disk/public/resources"
     private val apkPattern = Regex("""(?i)^vyverka-(\d+(?:\.\d+){1,2})-release\.apk$""")
 
