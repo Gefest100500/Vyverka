@@ -152,7 +152,9 @@ fun VyverkaApp() {
     LaunchedEffect(Unit) {
         if (!updatePrefs.autoCheck) return@LaunchedEffect
         requestNotificationPermission(context)
-        val found = runCatching { UpdateChecker.check() }.getOrNull() ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.IO) {
+            runCatching { UpdateChecker.check() }.getOrNull()
+        } ?: return@LaunchedEffect
         availableUpdate = found
         updateVisible = true
         UpdateNotify.show(context, found.version)
