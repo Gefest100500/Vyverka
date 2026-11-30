@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.vyverka.AppNavBar
 import com.vyverka.BuildConfig
 import com.vyverka.data.PalletStore
+import com.vyverka.data.UpdatePrefs
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.WaybillStore
 import com.vyverka.ui.imports.ImportKind
@@ -72,6 +74,8 @@ fun SettingsScreen(
     onClearAll: () -> Unit,
 ) {
     val context = LocalContext.current
+    val updatePrefs = remember { UpdatePrefs(context) }
+    var autoUpdate by remember { mutableStateOf(updatePrefs.autoCheck) }
     var clearOpen by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -208,6 +212,32 @@ fun SettingsScreen(
                 onClick = { clearOpen = true },
                 tint = MaterialTheme.colorScheme.error,
             )
+
+            SectionTitle("Обновления")
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Автообновление", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Проверять новую версию на Яндекс.Диске при запуске приложения",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = autoUpdate,
+                        onCheckedChange = {
+                            autoUpdate = it
+                            updatePrefs.autoCheck = it
+                        },
+                    )
+                }
+            }
 
             SectionTitle("О программе")
 

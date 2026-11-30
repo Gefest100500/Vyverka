@@ -1,9 +1,16 @@
 package com.vyverka
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,10 +66,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -79,13 +88,21 @@ import com.vyverka.data.PalletStore
 import com.vyverka.data.Repository
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.WaybillStore
+import com.vyverka.data.UpdateChecker
+import com.vyverka.data.UpdatePrefs
 import com.vyverka.data.ZONES
 import com.vyverka.data.zoneCode
 import com.vyverka.ui.dmp.DmpScreen
 import com.vyverka.ui.pallets.PalletsScreen
 import com.vyverka.ui.theme.VyverkaTheme
+import com.vyverka.util.ApkInstall
+import com.vyverka.util.UpdateNotify
 import com.vyverka.util.exportVyverka
 import com.vyverka.util.shareFile
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -123,6 +140,84 @@ fun VyverkaApp() {
     var tab by remember { mutableIntStateOf(0) }
     var syncOpen by remember { mutableStateOf(false) }
     var importKind by remember { mutableStateOf<com.vyverka.ui.imports.ImportKind?>(null) }
+
+    val updatePrefs = remember { UpdatePrefs(context) }
+    val scope = rememberCoroutineScope()
+    var availableUpdate by remember { mutableStateOf<UpdateChecker.Update?>(null) }
+    var updateVisible by remember { mutableStateOf(false) }
+    var updateBusy by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableFloatStateOf(0f) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (!updatePrefs.autoCheck) return@LaunchedEffect
+        requestNotificationPermission(context)
+        val found = runCatching { UpdateChecker.check() }.getOrNull() ?: return@LaunchedEffect
+        availableUpdate = found
+        updateVisible = true
+        UpdateNotify.show(context, found.version)
+    }
+
+    availableUpdate?.let { update ->
+        if (updateVisible) {
+            AlertDialog(
+                onDismissRequest = { if (!updateBusy) updateVisible = false },
+                title = { Text("Доступна версия ${update.version}") },
+                text = {
+                    Column {
+                        Text("Установлена ${BuildConfig.VERSION_NAME}. Скачать обновление?")
+                        if (updateBusy) {
+                            Spacer(Modifier.height(12.dp))
+                            LinearProgressIndicator(
+                                progress = { updateProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text("${(updateProgress * 100).toInt()}%", fontSize = 12.sp)
+                        }
+                        updateError?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !updateBusy,
+                        onClick = {
+                            updateError = null
+                            updateBusy = true
+                            updateProgress = 0f
+                            scope.launch {
+                                val file = File(context.cacheDir, "updates/Vyverka-${update.version}.apk")
+                                val result = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        UpdateChecker.download(update.url, file) { value ->
+                                            updateProgress = value
+                                        }
+                                    }
+                                    file
+                                }
+                                updateBusy = false
+                                result.onSuccess { apk ->
+                                    if (!ApkInstall.install(context, apk)) {
+                                        updateError = "Разрешите установку из неизвестных источников и нажмите «Обновить» ещё раз"
+                                    }
+                                }.onFailure {
+                                    updateError = it.message ?: "Не удалось скачать обновление"
+                                }
+                            }
+                        },
+                    ) { Text(if (updateBusy) "Скачивание…" else "Обновить") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !updateBusy, onClick = { updateVisible = false }) {
+                        Text("Позже")
+                    }
+                },
+            )
+        }
+    }
 
     if (syncOpen) {
         com.vyverka.ui.sync.SyncScreen(
@@ -187,6 +282,22 @@ fun VyverkaApp() {
                 waybillStore.clear()
                 dmpStore.clear()
             },
+        )
+    }
+}
+
+private fun requestNotificationPermission(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val activity = context as? Activity ?: return
+    val granted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+    if (!granted) {
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            101,
         )
     }
 }
