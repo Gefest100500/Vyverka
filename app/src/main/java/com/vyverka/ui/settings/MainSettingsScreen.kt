@@ -63,7 +63,7 @@ import com.vyverka.ui.sync.SyncScreen
 import com.vyverka.ui.theme.GlassCard
 import com.vyverka.util.ImportParser
 import com.vyverka.util.LabelPrint
-import com.vyverka.util.exportOs
+import com.vyverka.util.exportOsAll
 import com.vyverka.util.exportPallets
 import com.vyverka.util.exportVyverka
 import com.vyverka.util.exportWaybills
@@ -302,35 +302,27 @@ private fun OsSettings(
 
         SettingsRow(
             icon = Icons.Outlined.FileDownload,
-            title = "Экспорт ОС",
-            subtitle = "Excel с листом «Ведомость» и «Расхождения»",
+            title = "Экспорт расхождений",
+            subtitle = "Один Excel с тремя листами: ОС, МБП, Другое",
             onClick = {
-                if (store.osItems.isNotEmpty()) {
+                if (store.osItems.isNotEmpty() || store.mbpItems.isNotEmpty() || store.otherItems.isNotEmpty()) {
                     shareFile(
                         context,
-                        exportOs(context, store.osItems, store.meta(OsItem.KIND_OS), OsItem.KIND_OS),
+                        exportOsAll(
+                            context,
+                            store.osItems,
+                            store.mbpItems,
+                            store.otherItems,
+                            store.meta(OsItem.KIND_OS),
+                            store.meta(OsItem.KIND_MBP),
+                            store.meta(OsItem.KIND_OTHER),
+                        ),
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "ОС",
+                        "Расхождения",
                     )
                 }
             },
         )
-        SettingsRow(
-            icon = Icons.Outlined.FileDownload,
-            title = "Экспорт МБП",
-            subtitle = "Excel с листом «Ведомость» и «Расхождения»",
-            onClick = {
-                if (store.mbpItems.isNotEmpty()) {
-                    shareFile(
-                        context,
-                        exportOs(context, store.mbpItems, store.meta(OsItem.KIND_MBP), OsItem.KIND_MBP),
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "МБП",
-                    )
-                }
-            },
-        )
-
         SectionTitle("Данные")
 
         SettingsRow(

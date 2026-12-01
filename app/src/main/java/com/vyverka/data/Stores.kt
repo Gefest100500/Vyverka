@@ -294,6 +294,7 @@ class OsStore(private val repo: Repository, context: android.content.Context) {
                 OsItem(id = 0L, kind = OsItem.KIND_OTHER, name = name, rowIndex = index)
             }
             repo.replaceOs(OsItem.KIND_OTHER, items)
+            repo.saveMeta("os:${OsItem.KIND_OTHER}", ImportMeta(header = listOf("Категория", "Наименование", "Количество")))
             loadOther()
         }
         prefs.edit().putBoolean("other_seeded", true).apply()

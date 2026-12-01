@@ -135,7 +135,7 @@ private val osHeader = listOf("Наименование позиции", "Кол
  * куда автоматически попадает всё, что не отмечено как «есть».
  */
 fun exportOs(context: Context, items: List<OsItem>, meta: ImportMeta, kind: String): File {
-    val header = if (meta.header.isNotEmpty()) meta.header else osHeader
+    val header = if (meta.header.isNotEmpty()) meta.header else listOf("Категория", "Наименование", "Количество")
     val rows = mutableListOf<List<Xlsx.Cell>>()
     rows += (header + listOf("Введено", "Статус")).map { Xlsx.Cell(it) }
 
@@ -183,6 +183,41 @@ fun exportOs(context: Context, items: List<OsItem>, meta: ImportMeta, kind: Stri
         ),
     )
     return file
+}
+/**
+ * Один Excel на все три ведомости: три листа, в каждом только расхождения
+ * (совпавшие позиции не попадают). Колонки — как в исходном файле.
+ */
+fun exportOsAll(
+    context: Context,
+    osItems: List<OsItem>,
+    mbpItems: List<OsItem>,
+    otherItems: List<OsItem>,
+    osMeta: ImportMeta,
+    mbpMeta: ImportMeta,
+    otherMeta: ImportMeta,
+): File {
+    val sheets = listOf(
+        Xlsx.Sheet("ОС", discrepancyRows(osItems, osMeta)),
+        Xlsx.Sheet("МБП", discrepancyRows(mbpItems, mbpMeta)),
+        Xlsx.Sheet("Другое", discrepancyRows(otherItems, otherMeta)),
+    )
+    val file = File(context.cacheDir, "exports/os-mbp-other-${LocalDate.now()}.xlsx")
+    Xlsx.write(file, sheets)
+    return file
+}
+
+private fun discrepancyRows(items: List<OsItem>, meta: ImportMeta): List<List<Xlsx.Cell>> {
+    val header = if (meta.header.isNotEmpty()) meta.header else listOf("Категория", "Наименование", "Количество")
+    val rows = mutableListOf<List<Xlsx.Cell>>()
+    rows += header.map { Xlsx.Cell(it) }
+    items.filter { it.state != 1 }
+        .sortedWith(compareBy({ it.rowIndex }, { it.name }))
+        .forEach { item ->
+            val cells = MutableList(header.size) { index -> item.raw.getOrNull(index) ?: "" }
+            rows += cells.map { cellValue(it) }
+        }
+    return rows
 }
 private fun stateLabel(state: Int): String = when (state) {
     1 -> "Совпало"
