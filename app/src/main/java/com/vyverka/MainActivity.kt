@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
@@ -86,6 +87,7 @@ import com.vyverka.data.AddressParts
 import com.vyverka.data.DmpStore
 import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletStore
+import com.vyverka.data.OsStore
 import com.vyverka.data.Repository
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.WaybillStore
@@ -134,6 +136,26 @@ private enum class Filter(val title: String) {
 fun VyverkaApp() {
     val context = LocalContext.current
     val repo = remember { Repository(context) }
+    val osStore = remember { OsStore(repo).apply { load() } }
+    var mode by remember { mutableStateOf<AppMode?>(null) }
+
+    when (mode) {
+        null -> com.vyverka.ui.main.MainMenuScreen(
+            onFullRecount = { mode = AppMode.FULL },
+            onOs = { mode = AppMode.OS },
+        )
+        AppMode.FULL -> FullRecountApp(onExit = { mode = null })
+        AppMode.OS -> com.vyverka.ui.os.OsScreen(store = osStore, onBack = { mode = null })
+    }
+}
+
+private enum class AppMode { FULL, OS }
+
+@Composable
+private fun FullRecountApp(onExit: () -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { Repository(context) }
+    BackHandler(onBack = onExit)
     val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
     val palletStore = remember { PalletStore(repo).apply { load() } }
     val waybillStore = remember { WaybillStore(repo).apply { load() } }
@@ -242,6 +264,7 @@ fun VyverkaApp() {
                 com.vyverka.ui.imports.ImportKind.LOCATIONS -> "Импорт адресов"
                 com.vyverka.ui.imports.ImportKind.PALLETS -> "Импорт паллет"
                 com.vyverka.ui.imports.ImportKind.WAYBILLS -> "Импорт товара в пути"
+                com.vyverka.ui.imports.ImportKind.OS -> "Импорт ОС и МБП"
             },
             kind = kind,
             onCancel = { importKind = null },
@@ -259,6 +282,7 @@ fun VyverkaApp() {
                         val parsed = com.vyverka.util.ImportParser.waybills(rows)
                         waybillStore.replaceAll(parsed.items, parsed.meta)
                     }
+                    com.vyverka.ui.imports.ImportKind.OS -> Unit
                 }
                 importKind = null
             },

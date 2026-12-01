@@ -58,6 +58,17 @@ data class PalletItem(
     val raw: List<String> = emptyList(),
 )
 
+/** Строка ведомости ОС и МБП: наименование позиции и количество. */
+data class OsItem(
+    val id: Long,
+    val name: String,
+    val quantity: Double = 0.0,
+    /** 0 — не проверено, 1 — есть, 2 — нет. */
+    val state: Int = 0,
+    val rowIndex: Int = 0,
+    val raw: List<String> = emptyList(),
+)
+
 data class AddressParts(
     val row: String,
     val rack: String,

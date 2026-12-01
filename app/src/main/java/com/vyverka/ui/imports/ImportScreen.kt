@@ -46,7 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class ImportKind { LOCATIONS, PALLETS, WAYBILLS }
+enum class ImportKind { LOCATIONS, PALLETS, WAYBILLS, OS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +96,7 @@ fun ImportScreen(
             rows.isEmpty() -> 0
             kind == ImportKind.WAYBILLS -> ImportParser.waybills(rows).items.size
             kind == ImportKind.PALLETS -> ImportParser.pallets(rows).items.size
+            kind == ImportKind.OS -> ImportParser.os(rows).items.size
             else -> ImportParser.locations(rows).items.size
         }
     }
@@ -143,6 +144,7 @@ fun ImportScreen(
                     when (kind) {
                         ImportKind.WAYBILLS -> "Ожидаю номер операции, тележку и количество. Заголовки ищутся автоматически."
                         ImportKind.PALLETS -> "Ожидаю номер паллеты и количество товара. Заголовки ищутся автоматически."
+                        ImportKind.OS -> "Ожидаю наименование позиции и количество. Заголовки ищутся автоматически."
                         ImportKind.LOCATIONS -> "Ожидаю адрес, аналитическую зону и количество. Заголовки ищутся автоматически."
                     },
                     fontSize = 12.sp,
@@ -169,7 +171,7 @@ fun ImportScreen(
             if (rows.isNotEmpty()) {
                 item {
                     Text(
-                        ImportParser.describe(rows, kind == ImportKind.PALLETS, kind == ImportKind.WAYBILLS),
+                        ImportParser.describe(rows, kind == ImportKind.PALLETS, kind == ImportKind.WAYBILLS, kind == ImportKind.OS),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

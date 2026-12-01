@@ -82,6 +82,19 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             )
             """.trimIndent()
         )
+
+        db.execSQL(
+            """
+            CREATE TABLE os_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                quantity REAL NOT NULL DEFAULT 0,
+                state INTEGER NOT NULL DEFAULT 0,
+                row_index INTEGER NOT NULL DEFAULT 0,
+                raw TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -143,10 +156,24 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             db.execSQL("ALTER TABLE waybills ADD COLUMN contractor TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE waybills ADD COLUMN op_date TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 7) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS os_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    quantity REAL NOT NULL DEFAULT 0,
+                    state INTEGER NOT NULL DEFAULT 0,
+                    row_index INTEGER NOT NULL DEFAULT 0,
+                    raw TEXT NOT NULL DEFAULT ''
+                )
+                """.trimIndent()
+            )
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 6
+        const val DB_VERSION = 7
     }
 }

@@ -4,7 +4,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 
 /**
- * Состояние экрана «Выверка» с записью каждого изменения в SQLite.
+ * РЎРѕСЃС‚РѕСЏРЅРёРµ СЌРєСЂР°РЅР° В«Р’С‹РІРµСЂРєР°В» СЃ Р·Р°РїРёСЃСЊСЋ РєР°Р¶РґРѕРіРѕ РёР·РјРµРЅРµРЅРёСЏ РІ SQLite.
  */
 class VyverkaStore(private val repo: Repository) {
 
@@ -25,13 +25,13 @@ class VyverkaStore(private val repo: Repository) {
 
     fun toggleMissing(id: Long) = update(id) { current ->
         if (current.missing) {
-            current.copy(missing = false, note = if (current.note == "Обнулить") "" else current.note)
+            current.copy(missing = false, note = if (current.note == "РћР±РЅСѓР»РёС‚СЊ") "" else current.note)
         } else {
-            current.copy(missing = true, checked = false, note = "Обнулить")
+            current.copy(missing = true, checked = false, note = "РћР±РЅСѓР»РёС‚СЊ")
         }
     }
 
-    /** Проверено = есть зона и отмечено, либо адреса нет. */
+    /** РџСЂРѕРІРµСЂРµРЅРѕ = РµСЃС‚СЊ Р·РѕРЅР° Рё РѕС‚РјРµС‡РµРЅРѕ, Р»РёР±Рѕ Р°РґСЂРµСЃР° РЅРµС‚. */
     fun isDone(item: LocationItem): Boolean =
         item.missing || (item.checked && item.zone.isNotBlank())
 
@@ -39,16 +39,16 @@ class VyverkaStore(private val repo: Repository) {
         it.copy(zone = zone, checked = true, missing = false)
     }
 
-    /** Отвязывает аналитическую зону, остальные отметки не трогает. */
+    /** РћС‚РІСЏР·С‹РІР°РµС‚ Р°РЅР°Р»РёС‚РёС‡РµСЃРєСѓСЋ Р·РѕРЅСѓ, РѕСЃС‚Р°Р»СЊРЅС‹Рµ РѕС‚РјРµС‚РєРё РЅРµ С‚СЂРѕРіР°РµС‚. */
     fun clearZone(id: Long) = update(id) {
         it.copy(zone = "")
     }
 
-    /** Отметка «проверено». Без аналитической зоны проверенным стать нельзя. */
+    /** РћС‚РјРµС‚РєР° В«РїСЂРѕРІРµСЂРµРЅРѕВ». Р‘РµР· Р°РЅР°Р»РёС‚РёС‡РµСЃРєРѕР№ Р·РѕРЅС‹ РїСЂРѕРІРµСЂРµРЅРЅС‹Рј СЃС‚Р°С‚СЊ РЅРµР»СЊР·СЏ. */
     fun setChecked(id: Long, value: Boolean) = update(id) { current ->
         when {
             value && current.zone.isBlank() -> current
-            value && current.note == "Обнулить" -> current.copy(checked = true, missing = false, note = "")
+            value && current.note == "РћР±РЅСѓР»РёС‚СЊ" -> current.copy(checked = true, missing = false, note = "")
             else -> current.copy(checked = value, missing = false)
         }
     }
@@ -57,16 +57,16 @@ class VyverkaStore(private val repo: Repository) {
 
     fun setNote(id: Long, note: String) = update(id) { it.copy(note = note) }
 
-    /** Быстрая отметка «нет ШК» — адрес нужно напечатать. */
+    /** Р‘С‹СЃС‚СЂР°СЏ РѕС‚РјРµС‚РєР° В«РЅРµС‚ РЁРљВ» вЂ” Р°РґСЂРµСЃ РЅСѓР¶РЅРѕ РЅР°РїРµС‡Р°С‚Р°С‚СЊ. */
     fun toggleNoShk(id: Long) = update(id) { current ->
-        if (current.note == "ШК") {
+        if (current.note == "РЁРљ") {
             current.copy(note = "")
         } else {
-            current.copy(note = "ШК", missing = false)
+            current.copy(note = "РЁРљ", missing = false)
         }
     }
 
-    /** Отметить все адреса стеллажа, у которых уже есть зона (кроме отсутствующих). */
+    /** РћС‚РјРµС‚РёС‚СЊ РІСЃРµ Р°РґСЂРµСЃР° СЃС‚РµР»Р»Р°Р¶Р°, Сѓ РєРѕС‚РѕСЂС‹С… СѓР¶Рµ РµСЃС‚СЊ Р·РѕРЅР° (РєСЂРѕРјРµ РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‰РёС…). */
     fun markAllInRack(rackKey: String) {
         for (index in items.indices) {
             val current = items[index]
@@ -80,13 +80,13 @@ class VyverkaStore(private val repo: Repository) {
         }
     }
 
-    /** Проставить «нет адреса» (Обнулить) непроверенным адресам зоны. */
+    /** РџСЂРѕСЃС‚Р°РІРёС‚СЊ В«РЅРµС‚ Р°РґСЂРµСЃР°В» (РћР±РЅСѓР»РёС‚СЊ) РЅРµРїСЂРѕРІРµСЂРµРЅРЅС‹Рј Р°РґСЂРµСЃР°Рј Р·РѕРЅС‹. */
     fun bulkZero(zone: String): Int {
         var count = 0
         for (index in items.indices) {
             val current = items[index]
             if (zoneCode(current.zone).equals(zone, ignoreCase = true) && !current.checked && !current.missing) {
-                val updated = current.copy(missing = true, note = "Обнулить")
+                val updated = current.copy(missing = true, note = "РћР±РЅСѓР»РёС‚СЊ")
                 items[index] = updated
                 repo.saveLocation(updated)
                 count++
@@ -95,7 +95,7 @@ class VyverkaStore(private val repo: Repository) {
         return count
     }
 
-    /** Замена всей базы адресов (импорт) + запоминание шапки файла. */
+    /** Р—Р°РјРµРЅР° РІСЃРµР№ Р±Р°Р·С‹ Р°РґСЂРµСЃРѕРІ (РёРјРїРѕСЂС‚) + Р·Р°РїРѕРјРёРЅР°РЅРёРµ С€Р°РїРєРё С„Р°Р№Р»Р°. */
     fun replaceAll(newItems: List<LocationItem>, meta: ImportMeta) {
         repo.replaceLocations(newItems)
         repo.saveMeta("locations", meta)
@@ -104,7 +104,7 @@ class VyverkaStore(private val repo: Repository) {
 
     val meta: ImportMeta get() = repo.loadMeta("locations")
 
-    /** Полная очистка выверки — перед загрузкой новой выгрузки. */
+    /** РџРѕР»РЅР°СЏ РѕС‡РёСЃС‚РєР° РІС‹РІРµСЂРєРё вЂ” РїРµСЂРµРґ Р·Р°РіСЂСѓР·РєРѕР№ РЅРѕРІРѕР№ РІС‹РіСЂСѓР·РєРё. */
     fun clear() {
         repo.clearLocations()
         load()
@@ -135,7 +135,7 @@ class DmpStore(private val repo: Repository) {
             repo.saveDmp(updated)
         } else {
             repo.saveDmp(DmpItem(id = 0L, address = match.address, photoPath = photoPath, code = key))
-            // перечитываем, чтобы получить настоящий id из базы
+            // РїРµСЂРµС‡РёС‚С‹РІР°РµРј, С‡С‚РѕР±С‹ РїРѕР»СѓС‡РёС‚СЊ РЅР°СЃС‚РѕСЏС‰РёР№ id РёР· Р±Р°Р·С‹
             load()
         }
     }
@@ -171,7 +171,7 @@ class PalletStore(private val repo: Repository) {
 
     val meta: ImportMeta get() = repo.loadMeta("pallets")
 
-    /** Полная очистка паллет. */
+    /** РџРѕР»РЅР°СЏ РѕС‡РёСЃС‚РєР° РїР°Р»Р»РµС‚. */
     fun clear() {
         repo.clearPallets()
         load()
@@ -188,12 +188,12 @@ class WaybillStore(private val repo: Repository) {
         backfill()
     }
 
-    /** Дозаполняет контрагента и дату у записей, импортированных до 1.1.1. */
+    /** Р”РѕР·Р°РїРѕР»РЅСЏРµС‚ РєРѕРЅС‚СЂР°РіРµРЅС‚Р° Рё РґР°С‚Сѓ Сѓ Р·Р°РїРёСЃРµР№, РёРјРїРѕСЂС‚РёСЂРѕРІР°РЅРЅС‹С… РґРѕ 1.1.1. */
     private fun backfill() {
         val header = repo.loadMeta("waybills").header
         if (header.isEmpty()) return
-        val contractorCol = header.indexOfFirst { it.contains("контрагент", ignoreCase = true) }
-        val dateCol = header.indexOfFirst { it.contains("дата операции", ignoreCase = true) }
+        val contractorCol = header.indexOfFirst { it.contains("РєРѕРЅС‚СЂР°РіРµРЅС‚", ignoreCase = true) }
+        val dateCol = header.indexOfFirst { it.contains("РґР°С‚Р° РѕРїРµСЂР°С†РёРё", ignoreCase = true) }
         if (contractorCol < 0 && dateCol < 0) return
 
         for (index in items.indices) {
@@ -224,7 +224,7 @@ class WaybillStore(private val repo: Repository) {
         repo.saveWaybill(updated)
     }
 
-    /** Проставить комментарий всем, у кого он ещё не выбран (или по условию). */
+    /** РџСЂРѕСЃС‚Р°РІРёС‚СЊ РєРѕРјРјРµРЅС‚Р°СЂРёР№ РІСЃРµРј, Сѓ РєРѕРіРѕ РѕРЅ РµС‰С‘ РЅРµ РІС‹Р±СЂР°РЅ (РёР»Рё РїРѕ СѓСЃР»РѕРІРёСЋ). */
     fun bulkComment(comment: String, predicate: (WaybillItem) -> Boolean = { it.comment.isBlank() }): Int {
         var count = 0
         for (index in items.indices) {
@@ -249,6 +249,38 @@ class WaybillStore(private val repo: Repository) {
 
     fun clear() {
         repo.clearWaybills()
+        load()
+    }
+}
+
+/** Состояние экрана «ОС и МБП» — отдельно от полного пересчёта. */
+class OsStore(private val repo: Repository) {
+
+    val items: SnapshotStateList<OsItem> = mutableStateListOf()
+
+    fun load() {
+        items.clear()
+        items.addAll(repo.loadOs())
+    }
+
+    fun setState(id: Long, state: Int) {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = items[index].copy(state = state)
+        items[index] = updated
+        repo.saveOs(updated)
+    }
+
+    fun replaceAll(newItems: List<OsItem>, meta: ImportMeta) {
+        repo.replaceOs(newItems)
+        repo.saveMeta("os", meta)
+        load()
+    }
+
+    val meta: ImportMeta get() = repo.loadMeta("os")
+
+    fun clear() {
+        repo.clearOs()
         load()
     }
 }

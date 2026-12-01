@@ -322,6 +322,72 @@ class Repository(context: Context) {
         db.delete("meta", "kind = ?", arrayOf("waybills"))
     }
 
+    // ── ОС и МБП ─────────────────────────────────────────────────────────────
+
+    fun loadOs(): List<OsItem> {
+        val result = mutableListOf<OsItem>()
+        db.rawQuery(
+            "SELECT id, name, quantity, state, row_index, raw FROM os_items ORDER BY row_index, id",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                result += OsItem(
+                    id = c.getLong(0),
+                    name = c.getString(1),
+                    quantity = c.getDouble(2),
+                    state = c.getInt(3),
+                    rowIndex = c.getInt(4),
+                    raw = decode(c.getString(5)),
+                )
+            }
+        }
+        return result
+    }
+
+    fun saveOs(item: OsItem) {
+        db.update(
+            "os_items",
+            ContentValues().apply {
+                put("name", item.name)
+                put("quantity", item.quantity)
+                put("state", item.state)
+                put("row_index", item.rowIndex)
+                put("raw", encode(item.raw))
+            },
+            "id = ?",
+            arrayOf(item.id.toString()),
+        )
+    }
+
+    fun replaceOs(items: List<OsItem>) {
+        db.beginTransaction()
+        try {
+            db.delete("os_items", null, null)
+            items.forEach { item ->
+                db.insertWithOnConflict(
+                    "os_items",
+                    null,
+                    ContentValues().apply {
+                        put("name", item.name)
+                        put("quantity", item.quantity)
+                        put("state", item.state)
+                        put("row_index", item.rowIndex)
+                        put("raw", encode(item.raw))
+                    },
+                    android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun clearOs() {
+        db.delete("os_items", null, null)
+        db.delete("meta", "kind = ?", arrayOf("os"))
+    }
+
     private fun Cursor.toLocation() = LocationItem(
         id = getLong(0),
         code = getString(1),

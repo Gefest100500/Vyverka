@@ -2,6 +2,7 @@ package com.vyverka.util
 
 import com.vyverka.data.ImportMeta
 import com.vyverka.data.LocationItem
+import com.vyverka.data.OsItem
 import com.vyverka.data.PalletItem
 import com.vyverka.data.WaybillItem
 import com.vyverka.data.contractorCity
@@ -20,6 +21,11 @@ class WaybillsImport(
 class PalletsImport(
     val meta: ImportMeta,
     val items: List<PalletItem>,
+)
+
+class OsImport(
+    val meta: ImportMeta,
+    val items: List<OsItem>,
 )
 
 /**
@@ -100,13 +106,14 @@ object ImportParser {
         )
     }
 
-    fun describe(rows: List<List<String>>, forPallets: Boolean, forWaybills: Boolean = false): String {
+    fun describe(rows: List<List<String>>, forPallets: Boolean, forWaybills: Boolean = false, forOs: Boolean = false): String {
         if (rows.isEmpty()) return "Файл пустой"
         val headerIndex = rows.indexOfFirst { row ->
             row.any { cell ->
                 when {
                     forWaybills -> isWaybillHeader(cell)
                     forPallets -> isPalletHeader(cell)
+                    forOs -> isOsHeader(cell)
                     else -> isAddressHeader(cell)
                 }
             }
@@ -183,6 +190,44 @@ object ImportParser {
         val value = cell.lowercase()
         return operationKeys.any { value.contains(it) } || cartKeys.any { value.contains(it) }
     }
+
+    private val osNameKeys = listOf("наименование", "позиция", "объект", "инвентар")
+    private val osQuantityKeys = listOf("количество", "кол-во", "кол.", "qty", "шт")
+
+    /** Ведомость ОС и МБП: наименование позиции и количество. */
+    fun os(rows: List<List<String>>): OsImport {
+        if (rows.isEmpty()) return OsImport(ImportMeta(), emptyList())
+        val headerIndex = rows.indexOfFirst { row -> row.any { isOsHeader(it) } }
+        val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
+        val start = if (headerIndex >= 0) headerIndex + 1 else 0
+
+        val nameCol = findColumn(header, osNameKeys) ?: 1
+        val qtyCol = findColumn(header, osQuantityKeys) ?: 2
+
+        val result = LinkedHashMap<String, OsItem>()
+        for (index in start until rows.size) {
+            val row = rows[index]
+            val name = row.getOrNull(nameCol)?.trim().orEmpty()
+            if (name.isEmpty()) continue
+            result[name.uppercase()] = OsItem(
+                id = 0L,
+                name = name,
+                quantity = parseQuantity(row.getOrNull(qtyCol)),
+                rowIndex = index,
+                raw = row,
+            )
+        }
+        return OsImport(
+            ImportMeta(header = header, zoneCol = -1, noteCol = -1),
+            result.values.toList(),
+        )
+    }
+
+    private fun isOsHeader(cell: String): Boolean {
+        val value = cell.lowercase()
+        return osNameKeys.any { value.contains(it) } && osQuantityKeys.any { value.contains(it) }
+    }
+
     private fun parseQuantity(raw: String?): Double {
         val value = raw?.trim()?.replace(',', '.') ?: return 0.0
         return value.toDoubleOrNull()
