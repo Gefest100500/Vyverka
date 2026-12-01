@@ -324,20 +324,24 @@ class Repository(context: Context) {
 
     // ── ОС и МБП ─────────────────────────────────────────────────────────────
 
-    fun loadOs(): List<OsItem> {
+    fun loadOs(kind: String): List<OsItem> {
         val result = mutableListOf<OsItem>()
         db.rawQuery(
-            "SELECT id, name, quantity, state, row_index, raw FROM os_items ORDER BY row_index, id",
-            null,
+            "SELECT id, kind, category, name, quantity, entered, state, row_index, raw " +
+                "FROM os_items WHERE kind = ? ORDER BY row_index, id",
+            arrayOf(kind),
         ).use { c ->
             while (c.moveToNext()) {
                 result += OsItem(
                     id = c.getLong(0),
-                    name = c.getString(1),
-                    quantity = c.getDouble(2),
-                    state = c.getInt(3),
-                    rowIndex = c.getInt(4),
-                    raw = decode(c.getString(5)),
+                    kind = c.getString(1),
+                    category = c.getString(2),
+                    name = c.getString(3),
+                    quantity = c.getDouble(4),
+                    entered = if (c.isNull(5)) null else c.getDouble(5),
+                    state = c.getInt(6),
+                    rowIndex = c.getInt(7),
+                    raw = decode(c.getString(8)),
                 )
             }
         }
@@ -348,8 +352,11 @@ class Repository(context: Context) {
         db.update(
             "os_items",
             ContentValues().apply {
+                put("kind", item.kind)
+                put("category", item.category)
                 put("name", item.name)
                 put("quantity", item.quantity)
+                if (item.entered == null) putNull("entered") else put("entered", item.entered)
                 put("state", item.state)
                 put("row_index", item.rowIndex)
                 put("raw", encode(item.raw))
@@ -359,17 +366,20 @@ class Repository(context: Context) {
         )
     }
 
-    fun replaceOs(items: List<OsItem>) {
+    fun replaceOs(kind: String, items: List<OsItem>) {
         db.beginTransaction()
         try {
-            db.delete("os_items", null, null)
+            db.delete("os_items", "kind = ?", arrayOf(kind))
             items.forEach { item ->
                 db.insertWithOnConflict(
                     "os_items",
                     null,
                     ContentValues().apply {
+                        put("kind", kind)
+                        put("category", item.category)
                         put("name", item.name)
                         put("quantity", item.quantity)
+                        if (item.entered == null) putNull("entered") else put("entered", item.entered)
                         put("state", item.state)
                         put("row_index", item.rowIndex)
                         put("raw", encode(item.raw))
@@ -383,11 +393,25 @@ class Repository(context: Context) {
         }
     }
 
-    fun clearOs() {
-        db.delete("os_items", null, null)
-        db.delete("meta", "kind = ?", arrayOf("os"))
+    fun addOs(item: OsItem): Long = db.insertWithOnConflict(
+        "os_items",
+        null,
+        ContentValues().apply {
+            put("kind", item.kind)
+            put("category", item.category)
+            put("name", item.name)
+            put("quantity", item.quantity)
+            if (item.entered == null) putNull("entered") else put("entered", item.entered)
+            put("state", item.state)
+            put("row_index", item.rowIndex)
+            put("raw", encode(item.raw))
+        },
+        android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+    )
+    fun clearOs(kind: String) {
+        db.delete("os_items", "kind = ?", arrayOf(kind))
+        db.delete("meta", "kind = ?", arrayOf("os:$kind"))
     }
-
     /** Чинит старые записи, сохранённые с испорченной кодировкой. */
     private fun normalizeNote(value: String): String = when (value) {
         "РћР±РЅСѓР»РёС‚СЊ" -> "Обнулить"

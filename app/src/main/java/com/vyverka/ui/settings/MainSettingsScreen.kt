@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.BuildConfig
+import com.vyverka.data.OsItem
 import com.vyverka.data.OsStore
 import com.vyverka.data.PalletStore
 import com.vyverka.data.UpdatePrefs
@@ -93,6 +94,7 @@ fun MainSettingsScreen(
             vyverkaStore = vyverkaStore,
             palletStore = palletStore,
             waybillStore = waybillStore,
+            osStore = osStore,
             onClose = { syncOpen = false },
             onManualImport = {
                 syncOpen = false
@@ -356,15 +358,30 @@ private fun OsSettings(
 
         SettingsRow(
             icon = Icons.Outlined.FileDownload,
-            title = "Экспорт ведомости",
-            subtitle = "Excel с листом «Позиции» и листом «Расхождения»",
+            title = "Экспорт ОС",
+            subtitle = "Excel с листом «Ведомость» и «Расхождения»",
             onClick = {
-                if (store.items.isNotEmpty()) {
+                if (store.osItems.isNotEmpty()) {
                     shareFile(
                         context,
-                        exportOs(context, store.items, store.meta),
+                        exportOs(context, store.osItems, store.meta(OsItem.KIND_OS), OsItem.KIND_OS),
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        "ОС и МБП",
+                        "ОС",
+                    )
+                }
+            },
+        )
+        SettingsRow(
+            icon = Icons.Outlined.FileDownload,
+            title = "Экспорт МБП",
+            subtitle = "Excel с листом «Ведомость» и «Расхождения»",
+            onClick = {
+                if (store.mbpItems.isNotEmpty()) {
+                    shareFile(
+                        context,
+                        exportOs(context, store.mbpItems, store.meta(OsItem.KIND_MBP), OsItem.KIND_MBP),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "МБП",
                     )
                 }
             },
@@ -375,7 +392,7 @@ private fun OsSettings(
         SettingsRow(
             icon = Icons.Outlined.DeleteOutline,
             title = "Очистить ведомость",
-            subtitle = "Удалить все позиции ОС и МБП",
+            subtitle = "Удалить обе ведомости — ОС и МБП",
             onClick = { clearOpen = true },
             tint = MaterialTheme.colorScheme.error,
         )
@@ -387,10 +404,11 @@ private fun OsSettings(
         AlertDialog(
             onDismissRequest = { clearOpen = false },
             title = { Text("Очистить ведомость?") },
-            text = { Text("Удалятся все позиции ОС и МБП — ${store.items.size} строк.") },
+            text = { Text("Удалятся все позиции ОС и МБП.") },
             confirmButton = {
                 TextButton(onClick = {
-                    store.clear()
+                    store.clear(OsItem.KIND_OS)
+                    store.clear(OsItem.KIND_MBP)
                     clearOpen = false
                 }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
             },

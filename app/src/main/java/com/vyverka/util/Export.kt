@@ -134,10 +134,10 @@ private val osHeader = listOf("Наименование позиции", "Кол
  * Выгрузка ОС и МБП: лист «Позиции» с отметками и лист «Расхождения»,
  * куда автоматически попадает всё, что не отмечено как «есть».
  */
-fun exportOs(context: Context, items: List<OsItem>, meta: ImportMeta): File {
+fun exportOs(context: Context, items: List<OsItem>, meta: ImportMeta, kind: String): File {
     val header = if (meta.header.isNotEmpty()) meta.header else osHeader
     val rows = mutableListOf<List<Xlsx.Cell>>()
-    rows += (header + "Наличие").map { Xlsx.Cell(it) }
+    rows += (header + listOf("Введено", "Статус")).map { Xlsx.Cell(it) }
 
     items.sortedWith(compareBy({ it.rowIndex }, { it.name })).forEach { item ->
         val style = when (item.state) {
@@ -149,35 +149,43 @@ fun exportOs(context: Context, items: List<OsItem>, meta: ImportMeta): File {
             item.raw.getOrNull(index) ?: ""
         }
         val row = cells.map { cellValue(it).copy(style = style) }.toMutableList()
+        row += Xlsx.Cell(item.entered?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "")
         row += Xlsx.Cell(stateLabel(item.state), style)
         rows += row
     }
 
     val discrepancy = mutableListOf<List<Xlsx.Cell>>()
     discrepancy += osHeader.map { Xlsx.Cell(it) }
+    discrepancy += listOf(Xlsx.Cell("Введено"), Xlsx.Cell("Статус"))
     items.filter { it.state != 1 }
         .sortedWith(compareBy({ it.rowIndex }, { it.name }))
         .forEach { item ->
             discrepancy += listOf(
+                Xlsx.Cell(item.category),
                 Xlsx.Cell(item.name),
                 Xlsx.Cell(item.quantity),
+                Xlsx.Cell(item.entered?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""),
                 Xlsx.Cell(stateLabel(item.state)),
             )
         }
 
-    val file = File(context.cacheDir, "exports/os-.xlsx")
+    val suffix = when (kind) {
+        OsItem.KIND_MBP -> "mbp"
+        OsItem.KIND_OTHER -> "other"
+        else -> "os"
+    }
+    val file = File(context.cacheDir, "exports/$suffix-${LocalDate.now()}.xlsx")
     Xlsx.write(
         file,
         listOf(
-            Xlsx.Sheet("Позиции", rows),
+            Xlsx.Sheet("Ведомость", rows),
             Xlsx.Sheet("Расхождения", discrepancy),
         ),
     )
     return file
 }
-
 private fun stateLabel(state: Int): String = when (state) {
-    1 -> "Есть"
-    2 -> "Нет"
+    1 -> "Совпало"
+    2 -> "Не совпало"
     else -> "Не отмечено"
 }

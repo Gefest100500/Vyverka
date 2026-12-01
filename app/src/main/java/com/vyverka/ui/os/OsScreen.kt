@@ -11,25 +11,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,9 +35,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,12 +53,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vyverka.BuildConfig
 import com.vyverka.data.OsItem
 import com.vyverka.data.OsStore
-import com.vyverka.data.UpdatePrefs
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
 import com.vyverka.ui.theme.GlassRow
@@ -71,14 +69,23 @@ import com.vyverka.util.shareFile
 private data class OsTab(val title: String, val icon: ImageVector)
 
 private val osTabs = listOf(
-    OsTab("Ведомость", Icons.Outlined.Inventory2),
+    OsTab("ОС", Icons.Outlined.Inventory2),
+    OsTab("МБП", Icons.Outlined.Inventory2),
+    OsTab("Другое", Icons.Outlined.Build),
     OsTab("Документы", Icons.Outlined.Description),
     OsTab("Фото", Icons.Outlined.PhotoCamera),
 )
 
+/** Вкладка-ведомость: 0 — ОС, 1 — МБП, 2 — Другое производство. */
+private fun kindOf(tab: Int): String = when (tab) {
+    1 -> OsItem.KIND_MBP
+    2 -> OsItem.KIND_OTHER
+    else -> OsItem.KIND_OS
+}
+
 /**
- * «ОС и МБП»: отдельный режим со своей ведомостью, документами, фото и настройками.
- * Не связан с полным пересчётом.
+ * «ОС и МБП»: две отдельные ведомости со своими данными.
+ * Количество вводится вручную; отметка ставится при совпадении с ведомостью.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,32 +94,47 @@ fun OsScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val items = store.items
     var tab by remember { mutableIntStateOf(0) }
-    var importOpen by remember { mutableStateOf(false) }
+    var importTarget by remember { mutableStateOf<String?>(null) }
     var clearOpen by remember { mutableStateOf(false) }
+    var addOpen by remember { mutableStateOf(false) }
 
     BackHandler { onBack() }
 
-    if (importOpen) {
+    importTarget?.let { target ->
         ImportScreen(
-            title = "Импорт ОС и МБП",
+            title = if (target == OsItem.KIND_MBP) "Импорт МБП" else "Импорт ОС",
             kind = ImportKind.OS,
-            onCancel = { importOpen = false },
+            onCancel = { importTarget = null },
             onImport = { rows ->
-                val parsed = ImportParser.os(rows)
-                store.replaceAll(parsed.items, parsed.meta)
-                importOpen = false
+                val parsed = ImportParser.os(rows, target)
+                store.replaceAll(target, parsed.items, parsed.meta)
+                importTarget = null
             },
         )
         return
     }
 
+    val kind = kindOf(tab)
+    val items = when (tab) {
+        0 -> store.osItems
+        1 -> store.mbpItems
+        2 -> store.otherItems
+        else -> store.osItems
+    }
+    val matched = items.count { it.state == 1 }
+    val mismatched = items.count { it.state == 2 }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(osTabs[tab].title, fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        if (tab == 2) "Другое производство" else osTabs[tab].title,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -120,18 +142,25 @@ fun OsScreen(
                     }
                 },
                 actions = {
-                    if (tab == 0) {
-                        IconButton(onClick = { importOpen = true }) {
+                    if (tab <= 1) {
+                        IconButton(onClick = { importTarget = kind }) {
                             Icon(Icons.Outlined.UploadFile, contentDescription = "Импорт")
                         }
+                    }
+                    if (tab == 2) {
+                        IconButton(onClick = { addOpen = true }) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Добавить строку")
+                        }
+                    }
+                    if (tab <= 2) {
                         IconButton(
                             onClick = {
                                 if (items.isNotEmpty()) {
                                     shareFile(
                                         context,
-                                        exportOs(context, items, store.meta),
+                                        exportOs(context, items, store.meta(kind), kind),
                                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                        "ОС и МБП",
+                                        osTabs[tab].title,
                                     )
                                 }
                             },
@@ -161,34 +190,42 @@ fun OsScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                0 -> OsListTab(store = store, onImport = { importOpen = true })
-                1 -> PlaceholderTab(
-                    icon = Icons.Outlined.Description,
-                    title = "Сканер документов",
-                    text = "Здесь будет съёмка документов, автоматическое переименование, архив и отправка на почту. Пока раздел в разработке.",
+                0, 1 -> OsListTab(
+                    items = items,
+                    matched = matched,
+                    mismatched = mismatched,
+                    onImport = { importTarget = kind },
+                    onEntered = { id, value -> store.setEntered(id, kind, value) },
                 )
-                2 -> PlaceholderTab(
-                    icon = Icons.Outlined.PhotoCamera,
-                    title = "Фото Хо",
-                    text = "Съёмка на камеру и отправка всех снимков одним архивом. Пока раздел в разработке.",
-                )
+                2 -> OtherListTab(items = items, onToggle = { store.toggleOther(it) }, onAdd = { addOpen = true })
                 else -> PlaceholderTab(
-                    icon = Icons.Outlined.PhotoCamera,
-                    title = "Фото Хо",
-                    text = "Съёмка на камеру и отправка всех снимков одним архивом. Пока раздел в разработке.",
+                    icon = if (tab == 3) Icons.Outlined.Description else Icons.Outlined.PhotoCamera,
+                    title = if (tab == 3) "Сканер документов" else "Фото Хо",
+                    text = if (tab == 3) {
+                        "Здесь будет съёмка документов, переименование, архив и отправка на почту."
+                    } else {
+                        "Съёмка на камеру и отправка всех снимков одним архивом."
+                    },
                 )
             }
         }
     }
 
+    if (addOpen) {
+        AddOtherDialog(
+            onDismiss = { addOpen = false },
+            onAdd = { store.addOther(it) },
+        )
+    }
+
     if (clearOpen) {
         AlertDialog(
             onDismissRequest = { clearOpen = false },
-            title = { Text("Очистить ведомость?") },
-            text = { Text("Удалятся все позиции ОС и МБП — ${items.size} строк.") },
+            title = { Text("Очистить «${osTabs[tab].title}»?") },
+            text = { Text("Удалятся все позиции — ${items.size} строк.") },
             confirmButton = {
                 TextButton(onClick = {
-                    store.clear()
+                    store.clear(kind)
                     clearOpen = false
                 }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
             },
@@ -200,11 +237,13 @@ fun OsScreen(
 }
 
 @Composable
-private fun OsListTab(store: OsStore, onImport: () -> Unit) {
-    val items = store.items
-    val checked = items.count { it.state == 1 }
-    val missing = items.count { it.state == 2 }
-
+private fun OsListTab(
+    items: List<OsItem>,
+    matched: Int,
+    mismatched: Int,
+    onImport: () -> Unit,
+    onEntered: (Long, Double?) -> Unit,
+) {
     if (items.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -214,7 +253,7 @@ private fun OsListTab(store: OsStore, onImport: () -> Unit) {
             Text("Ведомость не загружена", fontSize = 17.sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Загрузите файл с наименованиями позиций и количеством.",
+                "Загрузите файл или обновитесь через GitHub.",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -231,23 +270,23 @@ private fun OsListTab(store: OsStore, onImport: () -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Отмечено $checked из ${items.size}",
+                    "Совпало $matched из ${items.size}",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (missing > 0) {
-                    Text("Нет: $missing", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                if (mismatched > 0) {
+                    Text("Не совпало: $mismatched", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
             }
             Text(
-                "${checked * 100 / items.size}%",
+                if (items.isEmpty()) "" else "${matched * 100 / items.size}%",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
         Spacer(Modifier.height(6.dp))
         LinearProgressIndicator(
-            progress = { checked.toFloat() / items.size },
+            progress = { if (items.isEmpty()) 0f else matched.toFloat() / items.size },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         Spacer(Modifier.height(8.dp))
@@ -256,12 +295,171 @@ private fun OsListTab(store: OsStore, onImport: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(items, key = { it.id }) { item ->
-                OsRow(item = item, onChange = { store.setState(item.id, it) })
+                OsRow(item = item, onEntered = { onEntered(item.id, it) })
             }
         }
     }
 }
 
+@Composable
+private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit) {
+    GlassRow(
+        tint = when (item.state) {
+            1 -> MaterialTheme.colorScheme.onSurface
+            2 -> MaterialTheme.colorScheme.error
+            else -> null
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    item.name,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                )
+                Text(
+                    (if (item.category.isNotBlank()) item.category + " · " else "") +
+                        "в ведомости: ${qtyText(item.quantity)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedTextField(
+                value = item.entered?.let { qtyText(it) } ?: "",
+                onValueChange = { text ->
+                    val cleaned = text.filter { it.isDigit() || it == '.' || it == ',' }
+                    onEntered(cleaned.replace(',', '.').toDoubleOrNull())
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                placeholder = { Text("кол-во", fontSize = 12.sp) },
+                modifier = Modifier.width(92.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, textAlign = TextAlign.End),
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = when (item.state) {
+                    1 -> Icons.Outlined.Check
+                    2 -> Icons.Outlined.Close
+                    else -> Icons.Outlined.Check
+                },
+                contentDescription = null,
+                tint = when (item.state) {
+                    1 -> MaterialTheme.colorScheme.primary
+                    2 -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.outline
+                },
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+private fun qtyText(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
+@Composable
+private fun OtherListTab(
+    items: List<OsItem>,
+    onToggle: (Long) -> Unit,
+    onAdd: () -> Unit,
+) {
+    if (items.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("Список пуст", fontSize = 17.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Добавьте первую строку кнопкой «+».",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = onAdd) { Text("Добавить строку") }
+        }
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(
+            "Отмечено ${items.count { it.state == 1 }} из ${items.size}",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(items, key = { it.id }) { item ->
+                GlassRow(
+                    tint = if (item.state == 1) MaterialTheme.colorScheme.onSurface else null,
+                    onClick = { onToggle(item.id) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = item.state == 1,
+                            onCheckedChange = { onToggle(item.id) },
+                        )
+                        Text(
+                            item.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddOtherDialog(
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая строка") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text("Наименование") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isNotBlank(),
+                onClick = {
+                    onAdd(text)
+                    onDismiss()
+                },
+            ) { Text("Добавить") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        },
+    )
+}
 @Composable
 private fun PlaceholderTab(icon: ImageVector, title: String, text: String) {
     Column(
@@ -277,56 +475,7 @@ private fun PlaceholderTab(icon: ImageVector, title: String, text: String) {
             text,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
-    }
-}
-
-
-@Composable
-private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {
-    val haptic = com.vyverka.util.rememberHapticTap()
-    fun tap(action: () -> Unit) {
-        haptic()
-        action()
-    }
-
-    GlassRow(
-        tint = when (item.state) {
-            1 -> MaterialTheme.colorScheme.onSurface
-            2 -> MaterialTheme.colorScheme.error
-            else -> null
-        },
-        onClick = { tap { onChange(if (item.state == 1) 0 else 1) } },
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = item.state == 1,
-                onCheckedChange = { checked -> tap { onChange(if (checked) 1 else 0) } },
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    item.name,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "кол-во: " + if (item.quantity % 1.0 == 0.0) item.quantity.toLong().toString() else item.quantity.toString(),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = { tap { onChange(if (item.state == 2) 0 else 2) } }, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Outlined.Block,
-                    contentDescription = "Нет позиции",
-                    tint = if (item.state == 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }

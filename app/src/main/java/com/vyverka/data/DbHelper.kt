@@ -87,8 +87,11 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
             """
             CREATE TABLE os_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL DEFAULT 'os',
+                category TEXT NOT NULL DEFAULT '',
                 name TEXT NOT NULL,
                 quantity REAL NOT NULL DEFAULT 0,
+                entered REAL,
                 state INTEGER NOT NULL DEFAULT 0,
                 row_index INTEGER NOT NULL DEFAULT 0,
                 raw TEXT NOT NULL DEFAULT ''
@@ -161,8 +164,11 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                 """
                 CREATE TABLE IF NOT EXISTS os_items (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL DEFAULT 'os',
+                    category TEXT NOT NULL DEFAULT '',
                     name TEXT NOT NULL,
                     quantity REAL NOT NULL DEFAULT 0,
+                    entered REAL,
                     state INTEGER NOT NULL DEFAULT 0,
                     row_index INTEGER NOT NULL DEFAULT 0,
                     raw TEXT NOT NULL DEFAULT ''
@@ -170,10 +176,15 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_V
                 """.trimIndent()
             )
         }
+        if (oldVersion < 8) {
+            db.execSQL("ALTER TABLE os_items ADD COLUMN kind TEXT NOT NULL DEFAULT 'os'")
+            db.execSQL("ALTER TABLE os_items ADD COLUMN category TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE os_items ADD COLUMN entered REAL")
+        }
     }
 
     companion object {
         const val DB_NAME = "vyverka.db"
-        const val DB_VERSION = 7
+        const val DB_VERSION = 8
     }
 }

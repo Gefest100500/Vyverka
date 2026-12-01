@@ -253,34 +253,110 @@ class WaybillStore(private val repo: Repository) {
     }
 }
 
-/** Состояние экрана «ОС и МБП» — отдельно от полного пересчёта. */
-class OsStore(private val repo: Repository) {
+/** Состояние экрана «ОС и МБП» — отдельные ведомости, не связанные с пересчётом. */
+class OsStore(private val repo: Repository, context: android.content.Context) {
 
-    val items: SnapshotStateList<OsItem> = mutableStateListOf()
+    val osItems: SnapshotStateList<OsItem> = mutableStateListOf()
+    val mbpItems: SnapshotStateList<OsItem> = mutableStateListOf()
+    val otherItems: SnapshotStateList<OsItem> = mutableStateListOf()
+
+    private val prefs = context.getSharedPreferences("os", android.content.Context.MODE_PRIVATE)
+
+    /** Захардкоженный стартовый список «Другое производство». */
+    private val otherDefaults = listOf(
+        "Водонагреватель",
+        "Мухи",
+        "Ножи",
+        "Душ",
+        "Весы",
+        "ОБН",
+        "Водоумягчитель",
+    )
 
     fun load() {
-        items.clear()
-        items.addAll(repo.loadOs())
+        osItems.clear()
+        osItems.addAll(repo.loadOs(OsItem.KIND_OS))
+        mbpItems.clear()
+        mbpItems.addAll(repo.loadOs(OsItem.KIND_MBP))
+        loadOther()
+        seedOtherOnce()
     }
 
-    fun setState(id: Long, state: Int) {
-        val index = items.indexOfFirst { it.id == id }
+    private fun loadOther() {
+        otherItems.clear()
+        otherItems.addAll(repo.loadOs(OsItem.KIND_OTHER))
+    }
+
+    private fun seedOtherOnce() {
+        if (prefs.getBoolean("other_seeded", false)) return
+        if (otherItems.isEmpty()) {
+            val items = otherDefaults.mapIndexed { index, name ->
+                OsItem(id = 0L, kind = OsItem.KIND_OTHER, name = name, rowIndex = index)
+            }
+            repo.replaceOs(OsItem.KIND_OTHER, items)
+            loadOther()
+        }
+        prefs.edit().putBoolean("other_seeded", true).apply()
+    }
+
+    fun items(kind: String): SnapshotStateList<OsItem> = when (kind) {
+        OsItem.KIND_MBP -> mbpItems
+        OsItem.KIND_OTHER -> otherItems
+        else -> osItems
+    }
+
+    /** Ввод количества: отметка ставится, только если совпало с ведомостью. */
+    fun setEntered(id: Long, kind: String, value: Double?) {
+        val list = items(kind)
+        val index = list.indexOfFirst { it.id == id }
         if (index < 0) return
-        val updated = items[index].copy(state = state)
-        items[index] = updated
+        val current = list[index]
+        val state = when {
+            value == null -> 0
+            kotlin.math.abs(value - current.quantity) < 0.0001 -> 1
+            else -> 2
+        }
+        val updated = current.copy(entered = value, state = state)
+        list[index] = updated
         repo.saveOs(updated)
     }
 
-    fun replaceAll(newItems: List<OsItem>, meta: ImportMeta) {
-        repo.replaceOs(newItems)
-        repo.saveMeta("os", meta)
+    /** Отметка «есть/нет» для «Другого производства» (без количества). */
+    fun toggleOther(id: Long) {
+        val index = otherItems.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = otherItems[index].copy(state = if (otherItems[index].state == 1) 0 else 1)
+        otherItems[index] = updated
+        repo.saveOs(updated)
+    }
+
+    fun addOther(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        repo.addOs(
+            OsItem(
+                id = 0L,
+                kind = OsItem.KIND_OTHER,
+                name = trimmed,
+                rowIndex = otherItems.size,
+            ),
+        )
+        loadOther()
+    }
+
+    fun replaceAll(kind: String, newItems: List<OsItem>, meta: ImportMeta) {
+        repo.replaceOs(kind, newItems)
+        repo.saveMeta("os:$kind", meta)
         load()
     }
 
-    val meta: ImportMeta get() = repo.loadMeta("os")
+    fun meta(kind: String): ImportMeta = repo.loadMeta("os:$kind")
 
-    fun clear() {
-        repo.clearOs()
+    fun clear(kind: String) {
+        if (kind == OsItem.KIND_OTHER) {
+            prefs.edit().putBoolean("other_seeded", true).apply()
+        }
+        repo.clearOs(kind)
         load()
     }
 }

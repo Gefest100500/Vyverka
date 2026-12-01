@@ -140,7 +140,7 @@ fun VyverkaApp() {
     val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
     val palletStore = remember { PalletStore(repo).apply { load() } }
     val waybillStore = remember { WaybillStore(repo).apply { load() } }
-    val osStore = remember { OsStore(repo).apply { load() } }
+    val osStore = remember { OsStore(repo, context).apply { load() } }
     var mode by remember { mutableStateOf<AppMode?>(null) }
     var settingsOpen by remember { mutableStateOf(false) }
 
@@ -173,7 +173,7 @@ fun VyverkaApp() {
             onOs = { mode = AppMode.OS },
             onSettings = { settingsOpen = true },
         )
-        AppMode.FULL -> FullRecountApp(onExit = { mode = null })
+        AppMode.FULL -> FullRecountApp(onExit = { mode = null }, osStore = osStore)
         AppMode.OS -> com.vyverka.ui.os.OsScreen(store = osStore, onBack = { mode = null })
     }
 }
@@ -181,7 +181,7 @@ fun VyverkaApp() {
 private enum class AppMode { FULL, OS }
 
 @Composable
-private fun FullRecountApp(onExit: () -> Unit) {
+private fun FullRecountApp(onExit: () -> Unit, osStore: OsStore) {
     val context = LocalContext.current
     val repo = remember { Repository(context) }
     BackHandler(onBack = onExit)
@@ -198,6 +198,7 @@ private fun FullRecountApp(onExit: () -> Unit) {
             vyverkaStore = vyverkaStore,
             palletStore = palletStore,
             waybillStore = waybillStore,
+            osStore = osStore,
             onClose = { syncOpen = false },
             onManualImport = {
                 syncOpen = false

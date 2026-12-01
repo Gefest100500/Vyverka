@@ -58,16 +58,27 @@ data class PalletItem(
     val raw: List<String> = emptyList(),
 )
 
-/** Строка ведомости ОС и МБП: наименование позиции и количество. */
+/** Строка ведомости ОС или МБП: категория, наименование и количество. */
 data class OsItem(
     val id: Long,
+    /** "os" — основные средства, "mbp" — МБП и забаланс. */
+    val kind: String = KIND_OS,
+    val category: String = "",
     val name: String,
     val quantity: Double = 0.0,
-    /** 0 — не проверено, 1 — есть, 2 — нет. */
+    /** Введённое количество; отметка ставится, когда совпало с ведомостью. */
+    val entered: Double? = null,
+    /** 0 — не проверено, 1 — есть (совпало), 2 — не совпало. */
     val state: Int = 0,
     val rowIndex: Int = 0,
     val raw: List<String> = emptyList(),
-)
+) {
+    companion object {
+        const val KIND_OS = "os"
+        const val KIND_MBP = "mbp"
+        const val KIND_OTHER = "other"
+    }
+}
 
 data class AddressParts(
     val row: String,

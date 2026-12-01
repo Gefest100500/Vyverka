@@ -193,24 +193,29 @@ object ImportParser {
 
     private val osNameKeys = listOf("наименование", "позиция", "объект", "инвентар")
     private val osQuantityKeys = listOf("количество", "кол-во", "кол.", "qty", "шт")
+    private val osCategoryKeys = listOf("категория")
 
-    /** Ведомость ОС и МБП: наименование позиции и количество. */
-    fun os(rows: List<List<String>>): OsImport {
+    /** Ведомость ОС или МБП: категория, наименование позиции и количество. */
+    fun os(rows: List<List<String>>, kind: String = OsItem.KIND_OS): OsImport {
         if (rows.isEmpty()) return OsImport(ImportMeta(), emptyList())
         val headerIndex = rows.indexOfFirst { row -> row.any { isOsHeader(it) } }
         val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
         val start = if (headerIndex >= 0) headerIndex + 1 else 0
 
+        val categoryCol = findColumn(header, osCategoryKeys) ?: 0
         val nameCol = findColumn(header, osNameKeys) ?: 1
         val qtyCol = findColumn(header, osQuantityKeys) ?: 2
 
-        val result = LinkedHashMap<String, OsItem>()
+        val result = mutableListOf<OsItem>()
         for (index in start until rows.size) {
             val row = rows[index]
             val name = row.getOrNull(nameCol)?.trim().orEmpty()
             if (name.isEmpty()) continue
-            result[name.uppercase()] = OsItem(
+            val category = row.getOrNull(categoryCol)?.trim().orEmpty()
+            result += OsItem(
                 id = 0L,
+                kind = kind,
+                category = category,
                 name = name,
                 quantity = parseQuantity(row.getOrNull(qtyCol)),
                 rowIndex = index,
@@ -219,7 +224,7 @@ object ImportParser {
         }
         return OsImport(
             ImportMeta(header = header, zoneCol = -1, noteCol = -1),
-            result.values.toList(),
+            result,
         )
     }
 

@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.vyverka.data.GitHubClient
+import com.vyverka.data.OsItem
+import com.vyverka.data.OsStore
 import com.vyverka.data.PalletStore
 import com.vyverka.data.SyncSettings
 import com.vyverka.data.VyverkaStore
@@ -62,6 +64,7 @@ fun SyncScreen(
     vyverkaStore: VyverkaStore,
     palletStore: PalletStore,
     waybillStore: WaybillStore,
+    osStore: OsStore,
     onClose: () -> Unit,
     onManualImport: () -> Unit,
 ) {
@@ -105,6 +108,8 @@ fun SyncScreen(
                 var locations = 0
                 var pallets = 0
                 var waybills = 0
+                var osCount = 0
+                var mbpCount = 0
                 for (file in targets) {
                     status = "Скачиваю ${file.name}…"
                     val bytes = withContext(Dispatchers.IO) {
@@ -114,6 +119,17 @@ fun SyncScreen(
                         TableReader.read(file.name, ByteArrayInputStream(bytes))
                     }
                     when {
+                        isOsFile(rows) -> {
+                            val kind = if (file.name.contains("мбп", true) || rows.any { row ->
+                                    row.any { it.contains("мбп", true) || it.contains("забаланс", true) }
+                                }
+                            ) OsItem.KIND_MBP else OsItem.KIND_OS
+                            val parsed = ImportParser.os(rows, kind)
+                            withContext(Dispatchers.Main) {
+                                osStore.replaceAll(kind, parsed.items, parsed.meta)
+                            }
+                            if (kind == OsItem.KIND_MBP) mbpCount += parsed.items.size else osCount += parsed.items.size
+                        }
                         isWaybillFile(rows) -> {
                             val parsed = ImportParser.waybills(rows)
                             withContext(Dispatchers.Main) {
@@ -137,7 +153,7 @@ fun SyncScreen(
                         }
                     }
                 }
-                status = "Готово: адреса $locations, паллеты $pallets, в пути $waybills"
+                status = "Готово: адреса $locations, паллеты $pallets, в пути $waybills, ОС $osCount, МБП $mbpCount"
             }.onFailure {
                 status = "Ошибка: ${it.message}"
             }
@@ -264,7 +280,14 @@ fun SyncScreen(
         }
     }
 }
-
+    private fun isOsFile(rows: List<List<String>>): Boolean {
+        val header = rows.firstOrNull { row ->
+            row.any { it.contains("категория", true) } &&
+                row.any { it.contains("наименование", true) } &&
+                row.any { it.contains("количество", true) }
+        } ?: return false
+        return header.isNotEmpty()
+    }
 private fun isPalletFile(rows: List<List<String>>): Boolean {
     val header = rows.firstOrNull { it.any { cell -> cell.isNotBlank() } } ?: return false
     return header.any { it.contains("паллет", ignoreCase = true) }
