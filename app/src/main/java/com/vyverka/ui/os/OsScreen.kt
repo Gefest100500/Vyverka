@@ -145,11 +145,7 @@ fun OsScreen(
             when (tab) {
                 0 -> SheetsHub(store = store, onOpen = { openKind = it })
                 1 -> DocumentsTab()
-                else -> PlaceholderTab(
-                    icon = Icons.Outlined.PhotoCamera,
-                    title = "Фото Хо",
-                    text = "Съёмка на камеру и отправка всех снимков одним архивом.",
-                )
+                else -> PhotoTab()
             }
         }
     }

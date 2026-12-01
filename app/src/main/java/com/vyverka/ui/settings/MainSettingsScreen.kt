@@ -59,6 +59,7 @@ import com.vyverka.data.VyverkaStore
 import com.vyverka.data.WaybillStore
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
+import com.vyverka.ui.os.clearPhotos
 import com.vyverka.ui.sync.SyncScreen
 import com.vyverka.ui.theme.GlassCard
 import com.vyverka.util.ImportParser
@@ -282,6 +283,7 @@ private fun OsSettings(
     val updatePrefs = remember { UpdatePrefs(context) }
     var autoUpdate by remember { mutableStateOf(updatePrefs.autoCheck) }
     var clearOpen by remember { mutableStateOf(false) }
+    var clearPhotosOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -319,6 +321,13 @@ private fun OsSettings(
 
         SettingsRow(
             icon = Icons.Outlined.DeleteOutline,
+            title = "Очистить галерею",
+            subtitle = "Удалить все снятые в сессии снимки",
+            onClick = { clearPhotosOpen = true },
+            tint = MaterialTheme.colorScheme.error,
+        )
+        SettingsRow(
+            icon = Icons.Outlined.DeleteOutline,
             title = "Очистить ведомость",
             subtitle = "Удалить обе ведомости — ОС и МБП",
             onClick = { clearOpen = true },
@@ -328,6 +337,38 @@ private fun OsSettings(
         Spacer(Modifier.height(12.dp))
     }
 
+    if (clearPhotosOpen) {
+        AlertDialog(
+            onDismissRequest = { clearPhotosOpen = false },
+            title = { Text("Очистить галерею?") },
+            text = { Text("Удалятся все снимки «Фото Хо» на этом устройстве.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearPhotos(context)
+                    clearPhotosOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearPhotosOpen = false }) { Text("Отмена") }
+            },
+        )
+    }
+    if (clearPhotosOpen) {
+        AlertDialog(
+            onDismissRequest = { clearPhotosOpen = false },
+            title = { Text("Очистить галерею?") },
+            text = { Text("Удалятся все снимки «Фото Хо» на этом устройстве.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearPhotos(context)
+                    clearPhotosOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearPhotosOpen = false }) { Text("Отмена") }
+            },
+        )
+    }
     if (clearOpen) {
         AlertDialog(
             onDismissRequest = { clearOpen = false },
