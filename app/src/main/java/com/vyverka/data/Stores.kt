@@ -347,6 +347,11 @@ class OsStore(private val repo: Repository, context: android.content.Context) {
         loadOther()
     }
 
+    fun deleteOther(id: Long) {
+        repo.deleteOs(id)
+        loadOther()
+    }
+
     fun replaceAll(kind: String, newItems: List<OsItem>, meta: ImportMeta) {
         repo.replaceOs(kind, newItems)
         repo.saveMeta("os:$kind", meta)

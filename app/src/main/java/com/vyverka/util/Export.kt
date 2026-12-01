@@ -200,13 +200,25 @@ fun exportOsAll(
     val sheets = listOf(
         Xlsx.Sheet("ОС", discrepancyRows(osItems, osMeta)),
         Xlsx.Sheet("МБП", discrepancyRows(mbpItems, mbpMeta)),
-        Xlsx.Sheet("Другое", discrepancyRows(otherItems, otherMeta)),
+        Xlsx.Sheet("Другое", otherRows(otherItems)),
     )
     val file = File(context.cacheDir, "exports/os-mbp-other-${LocalDate.now()}.xlsx")
     Xlsx.write(file, sheets)
     return file
 }
 
+/** «Другое» выгружаем как есть: сколько введено — столько и пишем. */
+private fun otherRows(items: List<OsItem>): List<List<Xlsx.Cell>> {
+    val rows = mutableListOf<List<Xlsx.Cell>>()
+    rows += listOf(Xlsx.Cell("Наименование"), Xlsx.Cell("Количество"))
+    items.sortedBy { it.rowIndex }.forEach { item ->
+        rows += listOf(
+            Xlsx.Cell(item.name),
+            Xlsx.Cell(item.entered?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""),
+        )
+    }
+    return rows
+}
 private fun discrepancyRows(items: List<OsItem>, meta: ImportMeta): List<List<Xlsx.Cell>> {
     val header = if (meta.header.isNotEmpty()) meta.header else listOf("Категория", "Наименование", "Количество")
     val rows = mutableListOf<List<Xlsx.Cell>>()

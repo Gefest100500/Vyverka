@@ -22,8 +22,8 @@ android {
         applicationId = "com.vyverka"
         minSdk = 26
         targetSdk = 37
-        versionCode = 43
-        versionName = "2.6.1"
+        versionCode = 44
+        versionName = "2.7.0"
 
         buildConfigField("String", "GITHUB_TOKEN", "\"${secret("github.token")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${secret("github.repo")}\"")
@@ -79,6 +79,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     implementation("com.google.zxing:core:3.5.3")
     implementation("net.sourceforge.jexcelapi:jxl:2.6.12")
 

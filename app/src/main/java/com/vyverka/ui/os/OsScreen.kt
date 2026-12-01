@@ -83,7 +83,7 @@ private data class OsSheet(val kind: String, val title: String, val icon: ImageV
 private val osSheets = listOf(
     OsSheet(OsItem.KIND_OS, "ОС", Icons.Outlined.Inventory2),
     OsSheet(OsItem.KIND_MBP, "МБП", Icons.Outlined.Inventory2),
-    OsSheet(OsItem.KIND_OTHER, "Другое производство", Icons.Outlined.Build),
+    OsSheet(OsItem.KIND_OTHER, "Другое", Icons.Outlined.Build),
 )
 
 /**
@@ -125,33 +125,7 @@ fun OsScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
                     }
                 },
-                actions = {
-                    if (tab == 0) {
-                        IconButton(
-                            onClick = {
-                                shareFile(
-                                    context,
-                                    exportOsAll(
-                                        context,
-                                        store.osItems,
-                                        store.mbpItems,
-                                        store.otherItems,
-                                        store.meta(OsItem.KIND_OS),
-                                        store.meta(OsItem.KIND_MBP),
-                                        store.meta(OsItem.KIND_OTHER),
-                                    ),
-                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "Расхождения",
-                                )
-                            },
-                            enabled = store.osItems.isNotEmpty() ||
-                                store.mbpItems.isNotEmpty() ||
-                                store.otherItems.isNotEmpty(),
-                        ) {
-                            Icon(Icons.Outlined.FileDownload, contentDescription = "Экспорт расхождений")
-                        }
-                    }
-                },
+
             )
         },
         bottomBar = {
@@ -170,14 +144,11 @@ fun OsScreen(
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 0 -> SheetsHub(store = store, onOpen = { openKind = it })
+                1 -> DocumentsTab()
                 else -> PlaceholderTab(
-                    icon = if (tab == 1) Icons.Outlined.Description else Icons.Outlined.PhotoCamera,
-                    title = if (tab == 1) "Сканер документов" else "Фото Хо",
-                    text = if (tab == 1) {
-                        "Здесь будет съёмка документов, переименование, архив и отправка на почту."
-                    } else {
-                        "Съёмка на камеру и отправка всех снимков одним архивом."
-                    },
+                    icon = Icons.Outlined.PhotoCamera,
+                    title = "Фото Хо",
+                    text = "Съёмка на камеру и отправка всех снимков одним архивом.",
                 )
             }
         }
@@ -313,6 +284,11 @@ private fun OsSheetScreen(
                     OsRow(
                         item = item,
                         onEntered = { store.setEntered(item.id, sheet.kind, it) },
+                        onDelete = if (sheet.kind == OsItem.KIND_OTHER) {
+                            { store.deleteOther(item.id) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -348,7 +324,7 @@ private fun OsSheetScreen(
 }
 
 @Composable
-private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit) {
+private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit, onDelete: (() -> Unit)? = null) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     var value by remember(item.id) {
@@ -403,11 +379,11 @@ private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit) {
                     onEntered(cleaned.replace(',', '.').toDoubleOrNull())
                 },
                 singleLine = true,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                placeholder = { Text("кол-во", fontSize = 11.sp) },
+                placeholder = { Text("шт", fontSize = 11.sp) },
                 modifier = Modifier
-                    .width(78.dp)
+                    .width(64.dp)
                     .focusRequester(focusRequester)
                     .onFocusChanged { state ->
                         if (state.isFocused) {
@@ -416,7 +392,7 @@ private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit) {
                         }
                     },
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     textAlign = TextAlign.End,
                 ),
             )
@@ -431,6 +407,16 @@ private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit) {
                 },
                 modifier = Modifier.size(20.dp),
             )
+            if (onDelete != null) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        contentDescription = "Удалить строку",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }

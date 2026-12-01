@@ -146,7 +146,6 @@ fun MainSettingsScreen(
                 store = vyverkaStore,
                 palletStore = palletStore,
                 waybillStore = waybillStore,
-                onOpenSync = { syncOpen = true },
             )
         } else {
             OsSettings(
@@ -163,7 +162,6 @@ private fun FullRecountSettings(
     store: VyverkaStore,
     palletStore: PalletStore,
     waybillStore: WaybillStore,
-    onOpenSync: () -> Unit,
 ) {
     val context = LocalContext.current
     val updatePrefs = remember { UpdatePrefs(context) }
@@ -238,12 +236,6 @@ private fun FullRecountSettings(
                     "Выгрузить товар в пути",
                 )
             },
-        )
-        SettingsRow(
-            icon = Icons.Outlined.CloudDownload,
-            title = "Обмен с GitHub",
-            subtitle = "Забрать выгрузку и отправить результат",
-            onClick = onOpenSync,
         )
 
         SectionTitle("Данные")

@@ -408,6 +408,10 @@ class Repository(context: Context) {
         },
         android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
     )
+    fun deleteOs(id: Long) {
+        db.delete("os_items", "id = ?", arrayOf(id.toString()))
+    }
+
     fun clearOs(kind: String) {
         db.delete("os_items", "kind = ?", arrayOf(kind))
         db.delete("meta", "kind = ?", arrayOf("os:$kind"))
