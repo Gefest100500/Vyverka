@@ -50,6 +50,7 @@ import com.vyverka.AppNavBar
 import com.vyverka.data.ImportMeta
 import com.vyverka.data.WAYBILL_COMMENTS
 import com.vyverka.data.WaybillItem
+import com.vyverka.ui.theme.GlassRow
 import com.vyverka.data.WaybillStore
 import com.vyverka.data.matchesTail
 import com.vyverka.util.exportWaybills
@@ -299,11 +300,9 @@ fun WaybillsScreen(
 @Composable
 private fun WaybillRow(item: WaybillItem, onClick: () -> Unit) {
     val filled = item.comment.isNotBlank()
-    Surface(
+    GlassRow(
+        tint = if (filled) MaterialTheme.colorScheme.tertiary else null,
         onClick = onClick,
-        color = if (filled) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(

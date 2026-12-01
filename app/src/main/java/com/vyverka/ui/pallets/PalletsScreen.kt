@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vyverka.AppNavBar
 import com.vyverka.data.PalletItem
+import com.vyverka.ui.theme.GlassRow
 import com.vyverka.data.PalletStore
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
@@ -213,19 +214,28 @@ private enum class PalletFilter(val label: String) {
 
 @Composable
 private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
-    val background = when (item.state) {
-        1 -> MaterialTheme.colorScheme.tertiaryContainer
-        2 -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surface
+    val haptic = com.vyverka.util.rememberHapticTap()
+    fun tap(action: () -> Unit) {
+        haptic()
+        action()
     }
-    Surface(color = background, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+
+    val tint = when (item.state) {
+        1 -> MaterialTheme.colorScheme.tertiary
+        2 -> MaterialTheme.colorScheme.error
+        else -> null
+    }
+    GlassRow(
+        tint = tint,
+        onClick = { tap { onChange(if (item.state == 1) 0 else 1) } },
+    ) {
         Row(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
                 checked = item.state == 1,
-                onCheckedChange = { checked -> onChange(if (checked) 1 else 0) },
+                onCheckedChange = { checked -> tap { onChange(if (checked) 1 else 0) } },
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -241,7 +251,7 @@ private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { onChange(if (item.state == 2) 0 else 2) }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { tap { onChange(if (item.state == 2) 0 else 2) } }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Block,
                     contentDescription = "Нет паллеты",

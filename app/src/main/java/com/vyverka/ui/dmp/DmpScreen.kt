@@ -71,6 +71,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.vyverka.AppNavBar
 import com.vyverka.data.DmpItem
+import com.vyverka.ui.theme.GlassRow
 import com.vyverka.data.DmpStore
 import com.vyverka.data.dmpPhotoFile
 import com.vyverka.ui.scanner.BarcodeScannerScreen
@@ -193,11 +194,8 @@ fun DmpScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(visible, key = { it.id }) { item ->
-                        Surface(
+                        GlassRow(
                             onClick = { photoItem = item },
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
                                 modifier = Modifier.padding(12.dp),

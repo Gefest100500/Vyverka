@@ -7,71 +7,65 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Sky = Color(0xFF38BDF8)
-private val SkyDark = Color(0xFF0B6E99)
-private val SkyLight = Color(0xFF9ADBF7)
-
-private val Ink = Color(0xFF0F1418)
-private val InkSoft = Color(0xFF161D23)
-private val InkCard = Color(0xFF1F282F)
-private val Paper = Color(0xFFE9EEF2)
-private val Muted = Color(0xFF93A1AD)
-
-private val Amber = Color(0xFFF5B14C)
-private val AmberSoft = Color(0xFF3A2A14)
-private val Red = Color(0xFFF87171)
-private val RedSoft = Color(0xFF3A1A1A)
-
-private val Green = Color(0xFF6EE7B7)
-private val GreenSoft = Color(0xFF12362A)
-private val GreenLight = Color(0xFFC6EFCE)
-private val GreenDark = Color(0xFF15803D)
+/** Палитра «Кор»: тёмный фон, графитовые карточки, фирменный красный. */
+object CoreColors {
+    val Bg = Color(0xFF1B1B1B)
+    val Card = Color(0xFF222222)
+    val Sidebar = Color(0xFF2A2A2A)
+    val Text = Color(0xFFE0E0E0)
+    val TextDim = Color(0xFFA0A0A0)
+    val Accent = Color(0xFFD42626)
+    val AccentDark = Color(0xFFB71C1C)
+    val Border = Color(0xFF333333)
+    val Success = Color(0xFF4CAF50)
+    val Error = Color(0xFFFF5252)
+}
 
 private val DarkColors = darkColorScheme(
-    primary = Sky,
-    onPrimary = Color(0xFF04121A),
-    primaryContainer = SkyDark,
+    primary = CoreColors.Accent,
+    onPrimary = Color.White,
+    primaryContainer = CoreColors.AccentDark,
     onPrimaryContainer = Color.White,
-    secondary = Amber,
+    secondary = Color(0xFFE0A040),
     onSecondary = Color(0xFF1A1206),
-    secondaryContainer = AmberSoft,
-    onSecondaryContainer = Amber,
-    tertiary = Green,
+    secondaryContainer = Color(0xFF3A2E12),
+    onSecondaryContainer = Color(0xFFF3D9A8),
+    tertiary = CoreColors.Success,
     onTertiary = Color(0xFF04231A),
-    tertiaryContainer = GreenSoft,
+    tertiaryContainer = Color(0xFF14351F),
     onTertiaryContainer = Color(0xFF9DF3D2),
-    background = Ink,
-    onBackground = Paper,
-    surface = InkSoft,
-    onSurface = Paper,
-    surfaceVariant = InkCard,
-    onSurfaceVariant = Muted,
-    outline = Color(0xFF3A464F),
-    error = Red,
-    errorContainer = RedSoft,
+    background = CoreColors.Bg,
+    onBackground = CoreColors.Text,
+    surface = CoreColors.Card,
+    onSurface = CoreColors.Text,
+    surfaceVariant = CoreColors.Sidebar,
+    onSurfaceVariant = CoreColors.TextDim,
+    outline = CoreColors.Border,
+    error = CoreColors.Error,
+    errorContainer = Color(0xFF3A1616),
     onErrorContainer = Color(0xFFFFC9C9),
 )
 
 private val LightColors = lightColorScheme(
-    primary = SkyDark,
+    primary = CoreColors.Accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6EEFB),
-    onPrimaryContainer = Color(0xFF05283A),
+    primaryContainer = Color(0xFFFBDADA),
+    onPrimaryContainer = Color(0xFF3A0A0A),
     secondary = Color(0xFF8A5A12),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFFBE6C6),
     onSecondaryContainer = Color(0xFF2B1B03),
-    tertiary = GreenDark,
+    tertiary = Color(0xFF15803D),
     onTertiary = Color.White,
-    tertiaryContainer = GreenLight,
+    tertiaryContainer = Color(0xFFC6EFCE),
     onTertiaryContainer = Color(0xFF052E16),
-    background = Color(0xFFF4F7F9),
-    onBackground = Color(0xFF10181D),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF10181D),
-    surfaceVariant = Color(0xFFE7EDF1),
-    onSurfaceVariant = Color(0xFF4A5964),
-    outline = Color(0xFFB3C0C9),
+    background = Color(0xFFF5F5F5),
+    onBackground = Color(0xFF141414),
+    surface = Color.White,
+    onSurface = Color(0xFF141414),
+    surfaceVariant = Color(0xFFEDEDED),
+    onSurfaceVariant = Color(0xFF5A5A5A),
+    outline = Color(0xFFC4C4C4),
     error = Color(0xFFB3261E),
     errorContainer = Color(0xFFFADAD7),
     onErrorContainer = Color(0xFF410E0B),

@@ -89,6 +89,7 @@ import com.vyverka.data.LocationItem
 import com.vyverka.data.PalletStore
 import com.vyverka.data.OsStore
 import com.vyverka.data.Repository
+import com.vyverka.ui.theme.GlassRow
 import com.vyverka.data.VyverkaStore
 import com.vyverka.data.WaybillStore
 import com.vyverka.data.UpdateChecker
@@ -784,24 +785,28 @@ private fun LocationRow(
     onMissing: () -> Unit,
     onPrint: () -> Unit,
 ) {
-    val background = when {
-        item.missing -> MaterialTheme.colorScheme.errorContainer
-        highlighted -> MaterialTheme.colorScheme.secondaryContainer
-        item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.surface
+    val haptic = com.vyverka.util.rememberHapticTap()
+    fun tap(action: () -> Unit) {
+        haptic()
+        action()
     }
 
-    Surface(
-        onClick = { if (!item.missing) onCheck(!item.checked) },
-        color = background,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+    val glassTint = when {
+        item.missing -> MaterialTheme.colorScheme.error
+        highlighted -> MaterialTheme.colorScheme.secondary
+        item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.tertiary
+        else -> null
+    }
+
+    GlassRow(
+        tint = glassTint,
+        onClick = { if (!item.missing) tap { onCheck(!item.checked) } },
     ) {
         Row(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(checked = item.checked, onCheckedChange = onCheck)
+            Checkbox(checked = item.checked, onCheckedChange = { checked -> tap { onCheck(checked) } })
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.address,
@@ -849,10 +854,10 @@ private fun LocationRow(
                 }
             }
             AssistChip(
-                onClick = onZoneClick,
+                onClick = { tap { onZoneClick() } },
                 label = { Text(zoneCode(item.zone).ifBlank { "—" }, fontSize = 12.sp) },
             )
-            IconButton(onClick = onPrint, enabled = !item.missing, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { tap { onPrint() } }, enabled = !item.missing, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Print,
                     contentDescription = "Напечатать адрес",
@@ -863,7 +868,7 @@ private fun LocationRow(
                     },
                 )
             }
-            IconButton(onClick = onMissing, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { tap { onMissing() } }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Block,
                     contentDescription = "Нет адреса",

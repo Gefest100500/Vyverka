@@ -63,6 +63,7 @@ import com.vyverka.data.OsStore
 import com.vyverka.data.UpdatePrefs
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
+import com.vyverka.ui.theme.GlassRow
 import com.vyverka.util.ImportParser
 import com.vyverka.util.exportOs
 import com.vyverka.util.shareFile
@@ -284,17 +285,19 @@ private fun PlaceholderTab(icon: ImageVector, title: String, text: String) {
 
 @Composable
 private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {
-    val background = when (item.state) {
-        1 -> MaterialTheme.colorScheme.tertiaryContainer
-        2 -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surface
+    val haptic = com.vyverka.util.rememberHapticTap()
+    fun tap(action: () -> Unit) {
+        haptic()
+        action()
     }
 
-    Surface(
-        onClick = { onChange(if (item.state == 1) 0 else 1) },
-        color = background,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+    GlassRow(
+        tint = when (item.state) {
+            1 -> MaterialTheme.colorScheme.tertiary
+            2 -> MaterialTheme.colorScheme.error
+            else -> null
+        },
+        onClick = { tap { onChange(if (item.state == 1) 0 else 1) } },
     ) {
         Row(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -302,7 +305,7 @@ private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {
         ) {
             Checkbox(
                 checked = item.state == 1,
-                onCheckedChange = { checked -> onChange(if (checked) 1 else 0) },
+                onCheckedChange = { checked -> tap { onChange(if (checked) 1 else 0) } },
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -317,7 +320,7 @@ private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = { onChange(if (item.state == 2) 0 else 2) }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { tap { onChange(if (item.state == 2) 0 else 2) } }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Outlined.Block,
                     contentDescription = "Нет позиции",

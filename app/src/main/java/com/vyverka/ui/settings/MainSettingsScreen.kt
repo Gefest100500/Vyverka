@@ -59,6 +59,7 @@ import com.vyverka.data.WaybillStore
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
 import com.vyverka.ui.sync.SyncScreen
+import com.vyverka.ui.theme.GlassCard
 import com.vyverka.util.ImportParser
 import com.vyverka.util.LabelPrint
 import com.vyverka.util.exportOs
@@ -214,7 +215,7 @@ private fun FullRecountSettings(
     ) {
         SectionTitle("Принтер")
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        GlassCard() {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Печать этикеток", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
@@ -415,7 +416,7 @@ private fun GeneralSettings(modifier: Modifier) {
     ) {
         SectionTitle("Обновления")
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        GlassCard() {
             Row(
                 modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -441,7 +442,7 @@ private fun GeneralSettings(modifier: Modifier) {
 
         SectionTitle("О программе")
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        GlassCard() {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Info, contentDescription = null)
@@ -482,9 +483,8 @@ private fun SettingsRow(
     onClick: () -> Unit,
     tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    Card(
+    GlassCard(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
