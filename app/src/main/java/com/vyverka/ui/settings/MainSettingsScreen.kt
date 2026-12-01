@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -152,12 +153,18 @@ fun MainSettingsScreen(
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
-                    label = { Text("Полный пересчёт") },
+                    icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                    label = { Text("Общие") },
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
+                    icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
+                    label = { Text("Полный пересчёт") },
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
                     icon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
                     label = { Text("ОС и МБП") },
                 )
@@ -165,6 +172,8 @@ fun MainSettingsScreen(
         },
     ) { padding ->
         if (tab == 0) {
+            GeneralSettings(modifier = Modifier.padding(padding))
+        } else if (tab == 1) {
             FullRecountSettings(
                 modifier = Modifier.padding(padding),
                 store = vyverkaStore,
@@ -300,44 +309,6 @@ private fun FullRecountSettings(
             tint = MaterialTheme.colorScheme.error,
         )
 
-        SectionTitle("Обновления")
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Автообновление", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Проверять новую версию при запуске приложения",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = autoUpdate,
-                    onCheckedChange = {
-                        autoUpdate = it
-                        updatePrefs.autoCheck = it
-                    },
-                )
-            }
-        }
-
-        SectionTitle("О программе")
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Info, contentDescription = null)
-                Text(
-                    "  Выверка ${BuildConfig.VERSION_NAME}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
         Spacer(Modifier.height(12.dp))
     }
 
@@ -408,6 +379,40 @@ private fun OsSettings(
             tint = MaterialTheme.colorScheme.error,
         )
 
+        Spacer(Modifier.height(12.dp))
+    }
+
+    if (clearOpen) {
+        AlertDialog(
+            onDismissRequest = { clearOpen = false },
+            title = { Text("Очистить ведомость?") },
+            text = { Text("Удалятся все позиции ОС и МБП — ${store.items.size} строк.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.clear()
+                    clearOpen = false
+                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun GeneralSettings(modifier: Modifier) {
+    val context = LocalContext.current
+    val updatePrefs = remember { UpdatePrefs(context) }
+    var autoUpdate by remember { mutableStateOf(updatePrefs.autoCheck) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         SectionTitle("Обновления")
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -437,36 +442,27 @@ private fun OsSettings(
         SectionTitle("О программе")
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Info, contentDescription = null)
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Info, contentDescription = null)
+                    Text(
+                        "  Выверка ${BuildConfig.VERSION_NAME}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "  Выверка ${BuildConfig.VERSION_NAME}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    "Выверка местоположений: адреса, паллеты, товар в пути, ДМП и ОС/МБП.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+
         Spacer(Modifier.height(12.dp))
     }
-
-    if (clearOpen) {
-        AlertDialog(
-            onDismissRequest = { clearOpen = false },
-            title = { Text("Очистить ведомость?") },
-            text = { Text("Удалятся все позиции ОС и МБП — ${store.items.size} строк.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    store.clear()
-                    clearOpen = false
-                }) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { clearOpen = false }) { Text("Отмена") }
-            },
-        )
-    }
 }
-
 @Composable
 private fun SectionTitle(text: String) {
     Text(

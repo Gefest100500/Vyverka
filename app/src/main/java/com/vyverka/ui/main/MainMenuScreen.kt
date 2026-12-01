@@ -47,32 +47,18 @@ fun MainMenuScreen(
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(48.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Выверка",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Выберите, с чем работаем",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onSettings) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        contentDescription = "Настройки",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Text(
+                "Выверка",
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Выберите, с чем работаем",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(28.dp))
 
             ModeCard(
@@ -87,6 +73,14 @@ fun MainMenuScreen(
                 title = "ОС и МБП",
                 subtitle = "Ведомость основных средств и МБП",
                 onClick = onOs,
+            )
+
+            Spacer(Modifier.height(14.dp))
+            ModeCard(
+                icon = Icons.Outlined.Settings,
+                title = "Настройки",
+                subtitle = "Общие, полный пересчёт и ОС и МБП",
+                onClick = onSettings,
             )
 
             Spacer(Modifier.height(32.dp))
