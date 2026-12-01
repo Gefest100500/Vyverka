@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -65,7 +64,6 @@ import com.vyverka.data.UpdatePrefs
 import com.vyverka.ui.imports.ImportKind
 import com.vyverka.ui.imports.ImportScreen
 import com.vyverka.util.ImportParser
-import com.vyverka.util.LabelPrint
 import com.vyverka.util.exportOs
 import com.vyverka.util.shareFile
 
@@ -294,31 +292,6 @@ private fun OsSettingsTab(store: OsStore) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(4.dp))
-        Text(
-            "ПРИНТЕР",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Печать этикеток", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Проверка печати на принтере: штрихкод и адрес.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Print, contentDescription = null)
-                    Spacer(Modifier.size(10.dp))
-                    TextButton(onClick = { LabelPrint.printLabel(context, "S10001", "ТЗ·СТ·Р07·07.1·03") }) {
-                        Text("Тестовая этикетка")
-                    }
-                }
-            }
-        }
 
         Text(
             "ФАЙЛЫ",

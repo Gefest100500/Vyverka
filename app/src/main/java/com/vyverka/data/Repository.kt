@@ -388,8 +388,13 @@ class Repository(context: Context) {
         db.delete("meta", "kind = ?", arrayOf("os"))
     }
 
-    private fun Cursor.toLocation() = LocationItem(
-        id = getLong(0),
+    /** Чинит старые записи, сохранённые с испорченной кодировкой. */
+    private fun normalizeNote(value: String): String = when (value) {
+        "РћР±РЅСѓР»РёС‚СЊ" -> "Обнулить"
+        else -> value
+    }
+
+    private fun Cursor.toLocation() = LocationItem(        id = getLong(0),
         code = getString(1),
         address = getString(2),
         zone = getString(3),
@@ -397,7 +402,7 @@ class Repository(context: Context) {
         quantity = getDouble(5),
         checked = getInt(6) != 0,
         missing = getInt(7) != 0,
-        note = getString(8),
+        note = normalizeNote(getString(8)),
         rowIndex = getInt(9),
         raw = decode(getString(10)),
     )
