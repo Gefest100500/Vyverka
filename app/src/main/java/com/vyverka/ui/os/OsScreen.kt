@@ -73,7 +73,6 @@ private val osTabs = listOf(
     OsTab("Ведомость", Icons.Outlined.Inventory2),
     OsTab("Документы", Icons.Outlined.Description),
     OsTab("Фото", Icons.Outlined.PhotoCamera),
-    OsTab("Настройки", Icons.Outlined.Settings),
 )
 
 /**
@@ -172,7 +171,11 @@ fun OsScreen(
                     title = "Фото Хо",
                     text = "Съёмка на камеру и отправка всех снимков одним архивом. Пока раздел в разработке.",
                 )
-                else -> OsSettingsTab(store = store)
+                else -> PlaceholderTab(
+                    icon = Icons.Outlined.PhotoCamera,
+                    title = "Фото Хо",
+                    text = "Съёмка на камеру и отправка всех снимков одним архивом. Пока раздел в разработке.",
+                )
             }
         }
     }
@@ -278,101 +281,6 @@ private fun PlaceholderTab(icon: ImageVector, title: String, text: String) {
     }
 }
 
-@Composable
-private fun OsSettingsTab(store: OsStore) {
-    val context = LocalContext.current
-    val updatePrefs = remember { UpdatePrefs(context) }
-    var autoUpdate by remember { mutableStateOf(updatePrefs.autoCheck) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            "ФАЙЛЫ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Экспорт ведомости", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Excel с листом «Позиции» и листом «Расхождения».",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.FileDownload, contentDescription = null)
-                    Spacer(Modifier.size(10.dp))
-                    TextButton(
-                        enabled = store.items.isNotEmpty(),
-                        onClick = {
-                            shareFile(
-                                context,
-                                exportOs(context, store.items, store.meta),
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                "ОС и МБП",
-                            )
-                        },
-                    ) { Text("Экспортировать") }
-                }
-            }
-        }
-
-        Text(
-            "ОБНОВЛЕНИЯ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Автообновление", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Проверять новую версию при запуске",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = autoUpdate,
-                    onCheckedChange = {
-                        autoUpdate = it
-                        updatePrefs.autoCheck = it
-                    },
-                )
-            }
-        }
-
-        Text(
-            "О ПРОГРАММЕ",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Info, contentDescription = null)
-                Spacer(Modifier.size(10.dp))
-                Text("Выверка ${BuildConfig.VERSION_NAME}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-}
 
 @Composable
 private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {

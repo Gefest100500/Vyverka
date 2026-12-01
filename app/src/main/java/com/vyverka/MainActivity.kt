@@ -136,13 +136,41 @@ private enum class Filter(val title: String) {
 fun VyverkaApp() {
     val context = LocalContext.current
     val repo = remember { Repository(context) }
+    val vyverkaStore = remember { VyverkaStore(repo).apply { load() } }
+    val palletStore = remember { PalletStore(repo).apply { load() } }
+    val waybillStore = remember { WaybillStore(repo).apply { load() } }
     val osStore = remember { OsStore(repo).apply { load() } }
     var mode by remember { mutableStateOf<AppMode?>(null) }
+    var settingsOpen by remember { mutableStateOf(false) }
+
+    com.vyverka.ui.update.UpdateGate()
+
+    // При возврате в меню/настройки подтягиваем актуальные данные из базы.
+    LaunchedEffect(mode, settingsOpen) {
+        if (mode == null || settingsOpen) {
+            vyverkaStore.load()
+            palletStore.load()
+            waybillStore.load()
+            osStore.load()
+        }
+    }
+
+    if (settingsOpen) {
+        com.vyverka.ui.settings.MainSettingsScreen(
+            vyverkaStore = vyverkaStore,
+            palletStore = palletStore,
+            waybillStore = waybillStore,
+            osStore = osStore,
+            onBack = { settingsOpen = false },
+        )
+        return
+    }
 
     when (mode) {
         null -> com.vyverka.ui.main.MainMenuScreen(
             onFullRecount = { mode = AppMode.FULL },
             onOs = { mode = AppMode.OS },
+            onSettings = { settingsOpen = true },
         )
         AppMode.FULL -> FullRecountApp(onExit = { mode = null })
         AppMode.OS -> com.vyverka.ui.os.OsScreen(store = osStore, onBack = { mode = null })
@@ -163,86 +191,6 @@ private fun FullRecountApp(onExit: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var syncOpen by remember { mutableStateOf(false) }
     var importKind by remember { mutableStateOf<com.vyverka.ui.imports.ImportKind?>(null) }
-
-    val updatePrefs = remember { UpdatePrefs(context) }
-    val scope = rememberCoroutineScope()
-    var availableUpdate by remember { mutableStateOf<UpdateChecker.Update?>(null) }
-    var updateVisible by remember { mutableStateOf(false) }
-    var updateBusy by remember { mutableStateOf(false) }
-    var updateProgress by remember { mutableFloatStateOf(0f) }
-    var updateError by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        if (!updatePrefs.autoCheck) return@LaunchedEffect
-        requestNotificationPermission(context)
-        val found = withContext(Dispatchers.IO) {
-            runCatching { UpdateChecker.check() }.getOrNull()
-        } ?: return@LaunchedEffect
-        availableUpdate = found
-        updateVisible = true
-        UpdateNotify.show(context, found.version)
-    }
-
-    availableUpdate?.let { update ->
-        if (updateVisible) {
-            AlertDialog(
-                onDismissRequest = { if (!updateBusy) updateVisible = false },
-                title = { Text("Доступна версия ${update.version}") },
-                text = {
-                    Column {
-                        Text("Установлена ${BuildConfig.VERSION_NAME}. Скачать обновление?")
-                        if (updateBusy) {
-                            Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = { updateProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text("${(updateProgress * 100).toInt()}%", fontSize = 12.sp)
-                        }
-                        updateError?.let {
-                            Spacer(Modifier.height(8.dp))
-                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = !updateBusy,
-                        onClick = {
-                            updateError = null
-                            updateBusy = true
-                            updateProgress = 0f
-                            scope.launch {
-                                val file = File(context.cacheDir, "updates/Vyverka-${update.version}.apk")
-                                val result = runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        UpdateChecker.download(update.url, file) { value ->
-                                            updateProgress = value
-                                        }
-                                    }
-                                    file
-                                }
-                                updateBusy = false
-                                result.onSuccess { apk ->
-                                    if (!ApkInstall.install(context, apk)) {
-                                        updateError = "Разрешите установку из неизвестных источников и нажмите «Обновить» ещё раз"
-                                    }
-                                }.onFailure {
-                                    updateError = it.message ?: "Не удалось скачать обновление"
-                                }
-                            }
-                        },
-                    ) { Text(if (updateBusy) "Скачивание…" else "Обновить") }
-                },
-                dismissButton = {
-                    TextButton(enabled = !updateBusy, onClick = { updateVisible = false }) {
-                        Text("Позже")
-                    }
-                },
-            )
-        }
-    }
 
     if (syncOpen) {
         com.vyverka.ui.sync.SyncScreen(
@@ -295,25 +243,10 @@ private fun FullRecountApp(onExit: () -> Unit) {
         1 -> PalletsScreen(store = palletStore, tab = tab, onTab = { tab = it })
         2 -> com.vyverka.ui.waybills.WaybillsScreen(store = waybillStore, tab = tab, onTab = { tab = it })
         3 -> DmpScreen(store = dmpStore, tab = tab, onTab = { tab = it })
-        else -> com.vyverka.ui.settings.SettingsScreen(
-            store = vyverkaStore,
-            palletStore = palletStore,
-            waybillStore = waybillStore,
-            tab = tab,
-            onTab = { tab = it },
-            onOpenSync = { syncOpen = true },
-            onImport = { kind -> importKind = kind },
-            onClearAll = {
-                vyverkaStore.clear()
-                palletStore.clear()
-                waybillStore.clear()
-                dmpStore.clear()
-            },
-        )
     }
 }
 
-private fun requestNotificationPermission(context: Context) {
+fun requestNotificationPermission(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val activity = context as? Activity ?: return
     val granted = ContextCompat.checkSelfPermission(
@@ -355,12 +288,6 @@ fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
             onClick = { onSelect(3) },
             icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
             label = { Text("ДМП") },
-        )
-        NavigationBarItem(
-            selected = selected == 4,
-            onClick = { onSelect(4) },
-            icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-            label = { Text("Настройки") },
         )
     }
 }
