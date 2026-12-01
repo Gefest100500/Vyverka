@@ -59,7 +59,7 @@ object UpdateNotify {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("Доступна Выверка $version")
+            .setContentTitle("Доступна Core Mobile $version")
             .setContentText("Откройте приложение и нажмите «Обновить»")
             .setContentIntent(pending)
             .setAutoCancel(true)

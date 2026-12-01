@@ -52,7 +52,7 @@ fun MainMenuScreen(
         ) {
             Spacer(Modifier.height(56.dp))
             Text(
-                "Выверка",
+                "Core Mobile",
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = CoreColors.Text,

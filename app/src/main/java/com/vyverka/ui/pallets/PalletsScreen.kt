@@ -221,7 +221,7 @@ private fun PalletRow(item: PalletItem, onChange: (Int) -> Unit) {
     }
 
     val tint = when (item.state) {
-        1 -> MaterialTheme.colorScheme.tertiary
+        1 -> MaterialTheme.colorScheme.onSurface
         2 -> MaterialTheme.colorScheme.error
         else -> null
     }

@@ -301,7 +301,7 @@ fun WaybillsScreen(
 private fun WaybillRow(item: WaybillItem, onClick: () -> Unit) {
     val filled = item.comment.isNotBlank()
     GlassRow(
-        tint = if (filled) MaterialTheme.colorScheme.tertiary else null,
+        tint = if (filled) MaterialTheme.colorScheme.onSurface else null,
         onClick = onClick,
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {

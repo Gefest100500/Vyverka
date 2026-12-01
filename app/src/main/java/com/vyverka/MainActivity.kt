@@ -794,7 +794,7 @@ private fun LocationRow(
     val glassTint = when {
         item.missing -> MaterialTheme.colorScheme.error
         highlighted -> MaterialTheme.colorScheme.secondary
-        item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.tertiary
+        item.checked && item.zone.isNotBlank() -> MaterialTheme.colorScheme.onSurface
         else -> null
     }
 

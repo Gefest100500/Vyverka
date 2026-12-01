@@ -4,16 +4,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -41,8 +41,8 @@ fun GlassBackground(content: @Composable () -> Unit) {
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            CoreColors.Accent.copy(alpha = 0.22f),
-                            CoreColors.Accent.copy(alpha = 0.06f),
+                            CoreColors.Accent.copy(alpha = 0.20f),
+                            CoreColors.Accent.copy(alpha = 0.05f),
                             Color.Transparent,
                         ),
                     ),
@@ -53,8 +53,9 @@ fun GlassBackground(content: @Composable () -> Unit) {
 }
 
 /**
- * «Стеклянная» карточка: полупрозрачная заливка, светлая грань по краю
- * и мягкая тень. Подходит и как кликабельная, и как обычный контейнер.
+ * «Стеклянная» карточка: полупрозрачная заливка и светлая грань по краю.
+ * Без тени и ripple — на тёмном фоне они давали видимый прямоугольник
+ * под содержимым, поэтому «стекло» рисуется только заливкой и рамкой.
  */
 @Composable
 fun GlassCard(
@@ -64,14 +65,15 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val base = modifier
-        .shadow(14.dp, shape, clip = false)
+    val interaction = remember { MutableInteractionSource() }
+
+    var base = modifier
         .clip(shape)
         .background(
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.10f),
-                    Color.White.copy(alpha = 0.04f),
+                    Color.White.copy(alpha = 0.09f),
+                    Color.White.copy(alpha = 0.03f),
                 ),
             ),
         )
@@ -80,22 +82,28 @@ fun GlassCard(
                 1.dp,
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.26f),
+                        Color.White.copy(alpha = 0.07f),
                     ),
                 ),
             ),
             shape,
         )
 
-    val clickable = if (onClick != null) base.clickable(onClick = onClick) else base
+    if (onClick != null) {
+        base = base.clickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = onClick,
+        )
+    }
 
-    Box(modifier = clickable) {
+    Box(modifier = base) {
         if (tint != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(tint.copy(alpha = 0.22f)),
+                    .background(tint.copy(alpha = 0.14f)),
             )
         }
         content()

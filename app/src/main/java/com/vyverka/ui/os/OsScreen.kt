@@ -293,7 +293,7 @@ private fun OsRow(item: OsItem, onChange: (Int) -> Unit) {
 
     GlassRow(
         tint = when (item.state) {
-            1 -> MaterialTheme.colorScheme.tertiary
+            1 -> MaterialTheme.colorScheme.onSurface
             2 -> MaterialTheme.colorScheme.error
             else -> null
         },
