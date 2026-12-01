@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,8 +19,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * Фон приложения: глубокая графитовая подложка с мягким красным свечением
- * сверху — под «стеклянные» карточки в стиле «Кор».
+ * Фон приложения: ровный графитовый градиент без локальных засветов,
+ * чтобы «стеклянные» карточки читались одинаково по всему экрану.
  */
 @Composable
 fun GlassBackground(content: @Composable () -> Unit) {
@@ -30,24 +29,10 @@ fun GlassBackground(content: @Composable () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF242424), Color(0xFF1B1B1B), Color(0xFF141414)),
+                    listOf(Color(0xFF232323), Color(0xFF1B1B1B), Color(0xFF151515)),
                 ),
             ),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(420.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            CoreColors.Accent.copy(alpha = 0.20f),
-                            CoreColors.Accent.copy(alpha = 0.05f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
         content()
     }
 }
