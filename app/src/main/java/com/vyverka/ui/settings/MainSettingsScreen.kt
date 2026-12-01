@@ -84,10 +84,7 @@ fun MainSettingsScreen(
 ) {
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    var importKind by remember { mutableStateOf<ImportKind?>(null) }
     var syncOpen by remember { mutableStateOf(false) }
-
-    BackHandler { onBack() }
 
     if (syncOpen) {
         SyncScreen(
@@ -96,46 +93,10 @@ fun MainSettingsScreen(
             waybillStore = waybillStore,
             osStore = osStore,
             onClose = { syncOpen = false },
-            onManualImport = {
-                syncOpen = false
-                importKind = ImportKind.LOCATIONS
-            },
+            onManualImport = { syncOpen = false },
         )
         return
     }
-
-    importKind?.let { kind ->
-        ImportScreen(
-            title = when (kind) {
-                ImportKind.LOCATIONS -> "Импорт адресов"
-                ImportKind.PALLETS -> "Импорт паллет"
-                ImportKind.WAYBILLS -> "Импорт товара в пути"
-                ImportKind.OS -> "Импорт ОС и МБП"
-            },
-            kind = kind,
-            onCancel = { importKind = null },
-            onImport = { rows ->
-                when (kind) {
-                    ImportKind.LOCATIONS -> {
-                        val parsed = ImportParser.locations(rows)
-                        vyverkaStore.replaceAll(parsed.items, parsed.meta)
-                    }
-                    ImportKind.PALLETS -> {
-                        val parsed = ImportParser.pallets(rows)
-                        palletStore.replaceAll(parsed.items, parsed.meta)
-                    }
-                    ImportKind.WAYBILLS -> {
-                        val parsed = ImportParser.waybills(rows)
-                        waybillStore.replaceAll(parsed.items, parsed.meta)
-                    }
-                    ImportKind.OS -> Unit
-                }
-                importKind = null
-            },
-        )
-        return
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -175,7 +136,10 @@ fun MainSettingsScreen(
         },
     ) { padding ->
         if (tab == 0) {
-            GeneralSettings(modifier = Modifier.padding(padding))
+            GeneralSettings(
+                modifier = Modifier.padding(padding),
+                onOpenSync = { syncOpen = true },
+            )
         } else if (tab == 1) {
             FullRecountSettings(
                 modifier = Modifier.padding(padding),
@@ -183,7 +147,6 @@ fun MainSettingsScreen(
                 palletStore = palletStore,
                 waybillStore = waybillStore,
                 onOpenSync = { syncOpen = true },
-                onImport = { importKind = it },
             )
         } else {
             OsSettings(
@@ -201,7 +164,6 @@ private fun FullRecountSettings(
     palletStore: PalletStore,
     waybillStore: WaybillStore,
     onOpenSync: () -> Unit,
-    onImport: (ImportKind) -> Unit,
 ) {
     val context = LocalContext.current
     val updatePrefs = remember { UpdatePrefs(context) }
@@ -238,24 +200,6 @@ private fun FullRecountSettings(
 
         SectionTitle("Файлы")
 
-        SettingsRow(
-            icon = Icons.Outlined.UploadFile,
-            title = "Импорт адресов",
-            subtitle = "Загрузить выгрузку из модуля инвентаризации",
-            onClick = { onImport(ImportKind.LOCATIONS) },
-        )
-        SettingsRow(
-            icon = Icons.Outlined.UploadFile,
-            title = "Импорт паллет",
-            subtitle = "Выгрузка по паллетам",
-            onClick = { onImport(ImportKind.PALLETS) },
-        )
-        SettingsRow(
-            icon = Icons.Outlined.UploadFile,
-            title = "Импорт товара в пути",
-            subtitle = "Выгрузка по товару в пути",
-            onClick = { onImport(ImportKind.WAYBILLS) },
-        )
         SettingsRow(
             icon = Icons.Outlined.FileDownload,
             title = "Экспорт выверки",
@@ -420,7 +364,7 @@ private fun OsSettings(
 }
 
 @Composable
-private fun GeneralSettings(modifier: Modifier) {
+private fun GeneralSettings(modifier: Modifier, onOpenSync: () -> Unit) {
     val context = LocalContext.current
     val updatePrefs = remember { UpdatePrefs(context) }
     var autoUpdate by remember { mutableStateOf(updatePrefs.autoCheck) }
@@ -432,6 +376,15 @@ private fun GeneralSettings(modifier: Modifier) {
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        SectionTitle("Файлы")
+
+        SettingsRow(
+            icon = Icons.Outlined.CloudDownload,
+            title = "Забрать выгрузку с GitHub",
+            subtitle = "Загрузить все ведомости сразу",
+            onClick = onOpenSync,
+        )
+
         SectionTitle("Обновления")
 
         GlassCard() {

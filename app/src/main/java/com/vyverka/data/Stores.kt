@@ -312,6 +312,7 @@ class OsStore(private val repo: Repository, context: android.content.Context) {
         if (index < 0) return
         val current = list[index]
         val state = when {
+            kind == OsItem.KIND_OTHER -> if (value != null) 1 else 0
             value == null -> 0
             kotlin.math.abs(value - current.quantity) < 0.0001 -> 1
             else -> 2
@@ -330,7 +331,7 @@ class OsStore(private val repo: Repository, context: android.content.Context) {
         repo.saveOs(updated)
     }
 
-    fun addOther(name: String) {
+    fun addOther(name: String, quantity: Double) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         repo.addOs(
@@ -338,6 +339,7 @@ class OsStore(private val repo: Repository, context: android.content.Context) {
                 id = 0L,
                 kind = OsItem.KIND_OTHER,
                 name = trimmed,
+                quantity = quantity,
                 rowIndex = otherItems.size,
             ),
         )
