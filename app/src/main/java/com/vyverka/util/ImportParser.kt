@@ -198,7 +198,7 @@ object ImportParser {
     /** Ведомость ОС или МБП: категория, наименование позиции и количество. */
     fun os(rows: List<List<String>>, kind: String = OsItem.KIND_OS): OsImport {
         if (rows.isEmpty()) return OsImport(ImportMeta(), emptyList())
-        val headerIndex = rows.indexOfFirst { row -> row.any { isOsHeader(it) } }
+        val headerIndex = rows.indexOfFirst { row -> isOsHeaderRow(row) }
         val header = if (headerIndex >= 0) rows[headerIndex] else emptyList()
         val start = if (headerIndex >= 0) headerIndex + 1 else 0
 
@@ -228,6 +228,13 @@ object ImportParser {
         )
     }
 
+    /** Заголовок ведомости — строка, где есть и «категория», и «наименование», и «количество». */
+    private fun isOsHeaderRow(row: List<String>): Boolean {
+        val cells = row.map { it.lowercase() }
+        return cells.any { it.contains("категория") } &&
+            cells.any { it.contains("наименование") } &&
+            cells.any { it.contains("количество") }
+    }
     private fun isOsHeader(cell: String): Boolean {
         val value = cell.lowercase()
         return osNameKeys.any { value.contains(it) } && osQuantityKeys.any { value.contains(it) }

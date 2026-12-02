@@ -67,6 +67,7 @@ fun PalletsScreen(
 ) {
     val items = store.items
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(PalletFilter.ALL) }
     var importOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
@@ -110,6 +111,9 @@ fun PalletsScreen(
                     title = { Text("Выверка паллет", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = { searchOpen = !searchOpen }) {
+                            Icon(Icons.Outlined.Search, contentDescription = "Поиск")
+                        }
                         Text(
                             "$done / ${items.size}",
                             fontSize = 14.sp,
@@ -130,15 +134,17 @@ fun PalletsScreen(
         bottomBar = { AppNavBar(selected = tab, onSelect = onTab) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Поиск по номеру паллеты") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            )
-            Spacer(Modifier.height(8.dp))
+            if (searchOpen) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    placeholder = { Text("Поиск по номеру паллеты") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
 
             Row(
                 modifier = Modifier

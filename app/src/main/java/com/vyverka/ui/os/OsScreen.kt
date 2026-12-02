@@ -1,6 +1,9 @@
 package com.vyverka.ui.os
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -197,6 +201,7 @@ private fun OsSheetScreen(
     val context = LocalContext.current
     val items = store.items(sheet.kind)
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
     var addOpen by remember { mutableStateOf(false) }
 
@@ -223,6 +228,9 @@ private fun OsSheetScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { searchOpen = !searchOpen }) {
+                        Icon(Icons.Outlined.Search, contentDescription = "Поиск")
+                    }
                     if (sheet.kind == OsItem.KIND_OTHER) {
                         IconButton(onClick = { addOpen = true }) {
                             Icon(Icons.Outlined.Add, contentDescription = "Добавить строку")
@@ -237,15 +245,17 @@ private fun OsSheetScreen(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                placeholder = { Text("Поиск по названию") },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(6.dp))
+            if (searchOpen) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    placeholder = { Text("Поиск по названию") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -367,31 +377,49 @@ private fun OsRow(item: OsItem, onEntered: (Double?) -> Unit, onDelete: (() -> U
                 )
             }
             Spacer(Modifier.width(8.dp))
-            OutlinedTextField(
-                value = value,
-                onValueChange = { updated ->
-                    value = updated
-                    val cleaned = updated.text.filter { it.isDigit() || it == '.' || it == ',' }
-                    onEntered(cleaned.replace(',', '.').toDoubleOrNull())
-                },
-                singleLine = true,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                placeholder = { Text("шт", fontSize = 11.sp) },
+            Box(
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(58.dp)
+                    .height(38.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+                        androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    )
                     .focusRequester(focusRequester)
                     .onFocusChanged { state ->
                         if (state.isFocused) {
-                            // Курсор — в конец, чтобы правка шла естественно.
                             value = value.copy(selection = TextRange(value.text.length))
                         }
                     },
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.End,
-                ),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = value,
+                    onValueChange = { updated ->
+                        value = updated
+                        val cleaned = updated.text.filter { it.isDigit() || it == '.' || it == ',' }
+                        onEntered(cleaned.replace(',', '.').toDoubleOrNull())
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                    decorationBox = { innerTextField ->
+                        if (value.text.isEmpty()) {
+                            Text("шт", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        innerTextField()
+                    },
+                    modifier = Modifier.width(44.dp),
+                )
+            }
             Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = if (item.state == 2) Icons.Outlined.Close else Icons.Outlined.Check,

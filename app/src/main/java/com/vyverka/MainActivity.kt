@@ -266,7 +266,10 @@ fun requestNotificationPermission(context: Context) {
 
 @Composable
 fun AppNavBar(selected: Int, onSelect: (Int) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+    NavigationBar(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        tonalElevation = 0.dp,
+    ) {
         NavigationBarItem(
             selected = selected == 0,
             onClick = { onSelect(0) },

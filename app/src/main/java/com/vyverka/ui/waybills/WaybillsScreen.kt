@@ -70,6 +70,7 @@ fun WaybillsScreen(
     val items = store.items
 
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var onlyBlank by remember { mutableStateOf(false) }
     var clearOpen by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf<WaybillItem?>(null) }
@@ -94,6 +95,9 @@ fun WaybillsScreen(
                     title = { Text("Товар в пути", fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     actions = {
+                        IconButton(onClick = { searchOpen = !searchOpen }) {
+                            Icon(Icons.Outlined.Search, contentDescription = "Поиск")
+                        }
                         Text(
                             "$done / $total",
                             fontSize = 14.sp,
@@ -113,35 +117,38 @@ fun WaybillsScreen(
         },
         bottomBar = {
             Column {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Без комментария: $blankVisible",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = { bulkOpen = true }, enabled = blankVisible > 0) { Text("Проставить всем") }
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Без комментария: $blankVisible",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { bulkOpen = true },
+                        enabled = blankVisible > 0,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) { Text("Проставить всем", fontSize = 12.sp) }
                 }
                 AppNavBar(selected = tab, onSelect = onTab)
             }
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Поиск по последним 4 цифрам тележки") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            )
-            Spacer(Modifier.height(8.dp))
+            if (searchOpen) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    placeholder = { Text("Поиск по последним 4 цифрам тележки") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
 
             Row(
                 modifier = Modifier

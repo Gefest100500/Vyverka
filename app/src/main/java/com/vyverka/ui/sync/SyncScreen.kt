@@ -280,13 +280,11 @@ fun SyncScreen(
         }
     }
 }
-    private fun isOsFile(rows: List<List<String>>): Boolean {
-        val header = rows.firstOrNull { row ->
-            row.any { it.contains("категория", true) } &&
-                row.any { it.contains("наименование", true) } &&
-                row.any { it.contains("количество", true) }
-        } ?: return false
-        return header.isNotEmpty()
+    private fun isOsFile(rows: List<List<String>>): Boolean = rows.any { row ->
+        val cells = row.map { it.lowercase() }
+        cells.any { it.contains("категория") } &&
+            cells.any { it.contains("наименование") } &&
+            cells.any { it.contains("количество") }
     }
 private fun isPalletFile(rows: List<List<String>>): Boolean {
     val header = rows.firstOrNull { it.any { cell -> cell.isNotBlank() } } ?: return false
